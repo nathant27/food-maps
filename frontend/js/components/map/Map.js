@@ -25,7 +25,7 @@ function getEffectiveStatusFromListing(listing) {
   return rawStatus || 'available';
 }
 
-// Food Maps operates in the SF Bay Area. Far-away / placeholder coords
+// Do Good Food Maps operates in the SF Bay Area. Far-away / placeholder coords
 // (0,0 or out-of-region pins) must not yank the default camera away.
 const BAY_AREA_CENTER = Object.freeze([-122.2711, 37.8044]); // Oakland / inner East Bay
 const BAY_AREA_DEFAULT_ZOOM = 10;
@@ -78,6 +78,11 @@ const MAP_LEGEND_PROVIDER_TYPES = Object.freeze([
     match: ['food pantry'],
   },
   {
+    label: 'Hot meals',
+    color: '#7C3AED',
+    match: ['community meal / hot meals'],
+  },
+  {
     label: 'Food Rescue',
     color: '#7A3E09',
     match: ['food rescue'],
@@ -104,7 +109,7 @@ const MAP_LEGEND_PROVIDER_TYPES = Object.freeze([
   },
 ]);
 
-const MAP_LEGEND_DEFAULT_CENTER_COLOR = '#6B7280';
+const MAP_LEGEND_DEFAULT_CENTER_COLOR = '#0057FF';
 
 function parseCenterProviderTypes(raw) {
   if (typeof window.parseProviderTypes === 'function') {
@@ -738,7 +743,7 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
           .setPopup(
             new mapboxgl.Popup({ offset: 25, maxWidth: '320px' })
               .setHTML(`
-                <div style="padding: 0; min-width: 280px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                <div style="padding: 0; min-width: 280px; font-family: var(--fm-font-sans);">
                   <div style="padding: 16px 20px;">
                     <h3 style="font-size: 20px; font-weight: 700; color: #111827; margin: 0 0 12px 0; line-height: 1.3;">
                       ${listing.title}
@@ -1039,19 +1044,6 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
                 <span>{entry.label}</span>
               </div>
             ))}
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <div style={{
-                width: '14px',
-                height: '14px',
-                borderRadius: '50% 50% 50% 0',
-                transform: 'rotate(-45deg)',
-                backgroundColor: MAP_LEGEND_DEFAULT_CENTER_COLOR,
-                flexShrink: 0,
-                border: '1.5px solid white',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-              }} />
-              <span>Other centers</span>
-            </div>
           </>
         )}
       </div>

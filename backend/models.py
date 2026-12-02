@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Float, Date, DateTime, Boolean, Text, ForeignKey, UniqueConstraint, Enum as SQLEnum, or_
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from datetime import datetime
@@ -118,6 +118,19 @@ class ApprovalCode(Base):
     created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
 
 
+class UserCommunity(Base):
+    """Community memberships. users.community_id stays the signup ("home")
+    community; every community a user belongs to, home included, has a row."""
+    __tablename__ = "user_communities"
+    __table_args__ = (UniqueConstraint("user_id", "community_id", name="uq_user_community"),)
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    community_id = Column(Integer, nullable=False, index=True)
+    approval_code = Column(String(9), nullable=True)  # code used to join, if any
+    joined_at = Column(DateTime, default=datetime.utcnow)
+
+
 class FoodResource(Base):
     __tablename__ = "food_resources"
     
@@ -141,6 +154,8 @@ class FoodResource(Base):
     coords_lng = Column(Float, nullable=True)
     # Per-listing community (nullable; mirrors users.community_id / DistributionCenter id)
     community_id = Column(Integer, nullable=True, index=True)
+    # Private listings show only on community_id's private map, never publicly.
+    is_private = Column(Boolean, default=False, index=True)
     status = Column(String(255), default="available")
     claimed_at = Column(DateTime, nullable=True)
     images = Column(Text, nullable=True)  # JSON array of image URLs
@@ -181,6 +196,14 @@ class FoodResource(Base):
     # Relationships
     donor = relationship("User", foreign_keys=[donor_id], back_populates="donations")
     consumption_logs = relationship("ConsumptionLog", back_populates="food_resource")
+
+def public_listing_clause():
+    """Filter for listings that may appear outside a private map.
+
+    Rows that predate the is_private column read back as NULL, so they count
+    as public."""
+    return or_(FoodResource.is_private == False, FoodResource.is_private.is_(None))  # noqa: E712
+
 
 class FoodRequest(Base):
     __tablename__ = "food_requests"
@@ -261,6 +284,10 @@ class DistributionCenter(Base):
     # Providers page: JSON array of type tags + optional logo path/URL
     provider_types = Column(Text, nullable=True)       # JSON: ["Food pantry", "Community Closet", ...]
     logo_url = Column(String(512), nullable=True)
+    # Members get a private map of this community's private listings.
+    private_map_enabled = Column(Boolean, default=False)
+    # Map-only community (e.g. the general hidden map): no public pin.
+    hide_from_public = Column(Boolean, default=False)
 
     # Community Trust Signals
     verified_by_aglf = Column(Boolean, default=False)  # Verified by All Good Living Foundation
@@ -587,6 +614,70 @@ class NewsletterSubscription(Base):
     last_name = Column(String(100), nullable=True)
     source = Column(String(100), nullable=True)  # e.g. landing, impact-story
     is_active = Column(Boolean, default=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class VolunteerSignup(Base):
+    """Public volunteer form submissions. This is not a user account."""
+    __tablename__ = "volunteer_signups"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    full_name = Column(String(255), nullable=False)
+    email = Column(String(255), nullable=False, index=True)
+    phone = Column(String(50), nullable=True)
+    city = Column(String(100), nullable=True)
+    languages = Column(String(255), nullable=True)
+    help_choices = Column(Text, nullable=False)  # JSON array of choice ids
+    availability = Column(Text, nullable=True)  # JSON array of availability ids
+    has_car = Column(String(20), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ContactMessage(Base):
+    """Public contact form submissions, including shared local stories."""
+    __tablename__ = "contact_messages"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    full_name = Column(String(255), nullable=False)
+    email = Column(String(255), nullable=False, index=True)
+    phone = Column(String(50), nullable=True)
+    city = Column(String(100), nullable=True)
+    topic = Column(String(50), nullable=False)
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ImpactEntry(Base):
+    """Admin-entered impact log (ported from DoGoods /admin/impact).
+
+    One row is either an organization entry (organization + food saved /
+    donated) or a community entry (community + families / school staff
+    helped + food given). Per-community and per-organization totals are
+    computed from these rows on read, so there is nothing to sync.
+    """
+    __tablename__ = "impact_data"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    date = Column(Date, nullable=False, index=True)
+    # Organization entries
+    organization = Column(String(255), nullable=True, index=True)
+    food_saved_from_waste_lb = Column(Float, nullable=False, default=0)
+    food_donated_lb = Column(Float, nullable=False, default=0)
+    # Community entries: community_id points at distribution_centers.id (plain
+    # Integer like users.community_id); the name is kept so a row still reads
+    # correctly if the center is later renamed or removed.
+    community_id = Column(Integer, nullable=True, index=True)
+    community_name = Column(String(255), nullable=True)
+    families_helped = Column(Integer, nullable=False, default=0)
+    school_staff_helped = Column(Integer, nullable=False, default=0)
+    food_given_lb = Column(Float, nullable=False, default=0)
+    notes = Column(Text, nullable=True)
+    created_by = Column(Integer, nullable=True)
+    # Set on rows copied from another system (e.g. "dogoods:<uuid>") so an
+    # import can be re-run without creating duplicates. Null for manual entries.
+    source_ref = Column(String(64), nullable=True, unique=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

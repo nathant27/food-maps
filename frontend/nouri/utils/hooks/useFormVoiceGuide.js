@@ -1,6 +1,6 @@
 /**
  * Form voice guide — thin adapter over unified NouriGuideContext / engine.
- * Food Maps SPA does not use react-router; lang comes from props or settings.
+ * Do Good Food Maps SPA does not use react-router; lang comes from props or settings.
  */
 import { useEffect, useRef, useCallback } from 'react';
 import { useNouriGuide } from '../NouriGuideContext.jsx';
@@ -57,8 +57,10 @@ export default function useFormVoiceGuide({
     if (settings.preferTextOverVoice && preferText) {
       /* captions still register form */
     }
-    welcomedRef.current = true;
+    // Mark welcomed only once it actually runs: a re-render inside the 80ms
+    // clears this timer, and marking early would block the retry.
     const timer = setTimeout(() => {
+      welcomedRef.current = true;
       registerForm({ formId, welcomeMessage, hints: resolvedHints }, guideLang);
     }, 80);
     return () => clearTimeout(timer);

@@ -8,6 +8,9 @@ const STRINGS = {
     jumpLatest: 'Jump to latest',
     latest: 'Latest',
     signInForFeatures: 'Sign in for claims, photos, and voice.',
+    aiLinkOk: 'Connected',
+    aiLinkRetry: 'Reconnecting\u2026',
+    aiLinkOff: 'Assistant offline \u2014 no AI key configured',
     chatLanguage: 'Chat language',
     conversationTone: 'Tone',
     photoCaptionPlaceholder: 'Add a caption (optional)',
@@ -21,6 +24,9 @@ const STRINGS = {
     jumpLatest: 'Ir al final',
     latest: 'Reciente',
     signInForFeatures: 'Inicia sesión para reclamar, fotos y voz.',
+    aiLinkOk: 'Conectado',
+    aiLinkRetry: 'Reconectando\u2026',
+    aiLinkOff: 'Asistente desconectado \u2014 sin clave de IA',
     chatLanguage: 'Idioma del chat',
     conversationTone: 'Tono',
     photoCaptionPlaceholder: 'Añade un pie de foto (opcional)',
@@ -55,7 +61,7 @@ export function welcomeGreeting(lang, userName) {
   return first ? `Hi, ${first}!` : 'Hi there!';
 }
 
-// Genesis starter cards (Food Maps branding; same card set as the reference AI UI).
+// Genesis starter cards (Do Good Food Maps branding; same card set as the reference AI UI).
 const WELCOME_CATEGORIES = {
   en: [
     {
@@ -64,7 +70,7 @@ const WELCOME_CATEGORIES = {
       accent: 'emerald',
       title: 'Not sure?',
       blurb: 'I’ll walk you through it',
-      prompts: ["I'm not sure what to do — help me", 'How does Food Maps work?'],
+      prompts: ["I'm not sure what to do — help me", 'How does Do Good Food Maps work?'],
     },
     {
       key: 'find',
@@ -106,7 +112,7 @@ const WELCOME_CATEGORIES = {
       accent: 'emerald',
       title: '¿No estás seguro?',
       blurb: 'Te guío paso a paso',
-      prompts: ['No sé qué hacer — ayúdame', '¿Cómo funciona Food Maps?'],
+      prompts: ['No sé qué hacer — ayúdame', '¿Cómo funciona Do Good Food Maps?'],
     },
     {
       key: 'find',
@@ -172,14 +178,14 @@ export function getSuggestions(lang) {
         '¿Cuáles son mis próximas recogidas?',
         'Muestra mis estadísticas de impacto',
         'Quiero compartir comida',
-        '¿Cómo funciona Food Maps?',
+        '¿Cómo funciona Do Good Food Maps?',
       ]
     : [
         'What food is available near me?',
         'What are my upcoming pickups?',
         'Show my impact stats',
         'I want to share some food',
-        'How does Food Maps work?',
+        'How does Do Good Food Maps work?',
       ];
 }
 
@@ -215,4 +221,11 @@ export function getToneLabels(lang) {
 
 export function onlineToneLabel(tone, lang) {
   return getToneLabels(lang)[tone] || tone;
+}
+
+/** Status line for the assistant's connection to the AI backend. */
+export function aiLinkLabel(lang, tone) {
+  if (tone === 'off') return t(lang, 'aiLinkOff');
+  if (tone === 'retry') return t(lang, 'aiLinkRetry');
+  return t(lang, 'aiLinkOk');
 }

@@ -1,4 +1,4 @@
-// Food Maps Nutrition — editorial, interactive guidance for shared food.
+// Do Good Food Maps Nutrition — editorial, interactive guidance for shared food.
 
 const PLATE_PARTS = [
   {
@@ -162,7 +162,7 @@ function PlateGuide() {
             onClick={() => setActiveId("protein")}
           />
           <circle cx="160" cy="160" r="36" fill="#fff" stroke="#e5eee8" strokeWidth="2" />
-          <text x="160" y="166" textAnchor="middle" fontSize="13" fontFamily="Manrope, sans-serif" fontWeight="700" fill="#0f3d2e">
+          <text x="160" y="166" textAnchor="middle" fontSize="13" fontFamily="DM Sans, sans-serif" fontWeight="700" fill="#0f3d2e">
             Plate
           </text>
         </svg>
@@ -235,11 +235,11 @@ function NutritionPage() {
         <div className="nx-hero__media" aria-hidden="true" />
         <div className="nx-hero__content">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-            <p className="nx-brand">Food Maps</p>
-            <h1 className="nx-display text-3xl sm:text-5xl max-w-xl mb-4 font-semibold">
+            <p className="nx-brand">Do Good Food Maps</p>
+            <h1 className="fm-hero-title max-w-xl">
               Eat well with shared food
             </h1>
-            <p className="text-white/85 text-lg sm:text-xl max-w-md leading-relaxed mb-8">
+            <p className="mt-4 text-[var(--fm-hero-muted)] text-lg sm:text-xl max-w-md leading-relaxed mb-8">
               Stretch rescued meals into balanced plates — simple habits for real kitchens.
             </p>
             <div className="flex flex-wrap gap-3">
@@ -251,7 +251,7 @@ function NutritionPage() {
               </a>
               <a
                 href="#plate"
-                className="inline-flex items-center justify-center border border-white/50 text-white px-6 py-3 rounded-xl font-semibold hover:bg-white/10 transition-colors"
+                className="inline-flex items-center justify-center border border-[#183d32]/40 text-[#183d32] px-6 py-3 rounded-xl font-semibold hover:bg-[#183d32]/10 transition-colors"
               >
                 See how it works
               </a>
@@ -328,7 +328,7 @@ function NutritionPage() {
               Meals from what shows up
             </h2>
             <p className="text-[var(--nx-stone)] text-lg leading-relaxed">
-              Built from items that often appear on Food Maps and at local pantries.
+              Built from items that often appear on Do Good Food Maps and at local pantries.
             </p>
           </div>
           <div className="lg:col-span-8">
@@ -399,7 +399,7 @@ function NutritionPage() {
               href="index.html"
               className="inline-flex items-center justify-center bg-white text-[var(--nx-forest)] px-7 py-3.5 rounded-xl font-semibold hover:bg-[var(--nx-sage)] transition-colors"
             >
-              Open Food Maps
+              Open Do Good Food Maps
             </a>
             <a
               href="providers.html"

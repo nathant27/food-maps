@@ -4,30 +4,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Partners - Food Maps</title>
+    <title>Partners - Do Good Food Maps</title>
     <meta name="description"
-        content="Meet the Bay Area businesses, food banks, and nonprofits powering Food Maps — and learn how to become a partner.">
-    <meta property="og:title" content="Partners - Food Maps">
+        content="Meet the Bay Area businesses, food banks, and nonprofits powering Do Good Food Maps — and learn how to become a partner.">
+    <meta property="og:title" content="Partners - Do Good Food Maps">
     <meta property="og:description"
-        content="Meet the Bay Area businesses, food banks, and nonprofits powering Food Maps.">
+        content="Meet the Bay Area businesses, food banks, and nonprofits powering Do Good Food Maps.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
 
     <script crossorigin
-        src="https://resource.trickle.so/vendor_lib/unpkg/react@18/umd/react.production.min.js"></script>
+        src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
     <script crossorigin
-        src="https://resource.trickle.so/vendor_lib/unpkg/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://resource.trickle.so/vendor_lib/unpkg/@babel/standalone/babel.min.js"></script>
+        src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.10/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://resource.trickle.so/vendor_lib/unpkg/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/i18n_platform.css?v=20260812d">
+    <link href="https://cdn.jsdelivr.net/npm/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/i18n_platform.css?v=20261002-display-scale">
     <script src="js/lib/i18n_platform.js?v=20260812d"></script>
 
     <style type="text/tailwindcss">
         @layer base {
             body {
-                font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                font-family: var(--fm-font-sans);
                 line-height: 1.65;
                 letter-spacing: 0.01em;
             }
@@ -46,7 +46,7 @@
                 <div class="flex items-center">
                     <a href="landing.html" class="cursor-pointer">
                         <img src="/assets/logos/foodmaps-logo.png"
-                            alt="Food Maps"
+                            alt="Do Good Food Maps"
                             class="w-20 h-20 rounded-full object-cover hover:scale-105 transition-transform">
                     </a>
                 </div>
@@ -65,7 +65,7 @@
 
                     <div data-language-picker></div>
 
-                    <button onclick="window.location.href='https://allgoodlivingfoundation.org/donate'"
+                    <button onclick="window.location.href='donate.html'"
                         class="bg-orange-500 text-white px-6 py-3 rounded-xl font-semibold hover:bg-orange-600 transform hover:scale-105 transition-all shadow-lg">
                         Donate
                     </button>
@@ -99,7 +99,7 @@
 
                     <div data-language-picker="mobile" class="px-2"></div>
 
-                    <button onclick="window.location.href='https://allgoodlivingfoundation.org/donate'"
+                    <button onclick="window.location.href='donate.html'"
                         class="bg-orange-500 text-white px-6 py-3 rounded-xl font-semibold hover:bg-orange-600 transform hover:scale-105 transition-all shadow-lg mx-2 mt-2">
                         Donate
                     </button>
@@ -130,6 +130,14 @@
                         All Good Living Foundation supports students and families in Alameda, Oakland, and nearby
                         communities. Programs include school-based closets, food access support, and youth services.
                     </p>
+                    <div class="flex space-x-4">
+                        <a href="https://www.instagram.com/dogoodfoodmaps/" target="_blank" rel="noopener noreferrer" aria-label="Follow Do Good Food Maps on Instagram" class="w-10 h-10 bg-emerald-600/20 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors text-emerald-400 hover:text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+                        </a>
+                        <a href="https://www.facebook.com/profile.php?id=61594695751036" target="_blank" rel="noopener noreferrer" aria-label="Follow Do Good Food Maps on Facebook" class="w-10 h-10 bg-emerald-600/20 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors text-emerald-400 hover:text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
+                        </a>
+                    </div>
                 </div>
 
                 <div>
@@ -161,7 +169,7 @@
             <div class="border-t border-gray-800 pt-8">
                 <div class="flex flex-col md:flex-row justify-between items-center">
                     <p class="text-gray-400 mb-4 md:mb-0">
-                        &copy; 2026 Food Maps. All rights reserved. Built to help communities share food.
+                        &copy; 2026 Do Good Food Maps. All rights reserved. Built to help communities share food.
                     </p>
                     <div class="flex space-x-6 text-sm">
                         <a href="privacy.html" class="text-gray-400 hover:text-emerald-400 transition-colors">Privacy Policy</a>

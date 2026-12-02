@@ -32,8 +32,11 @@ import {
   getToneLabels,
   chatLang,
   onlineToneLabel,
+  aiLinkLabel,
 } from '../../utils/chatI18n.js'
+import { aiHealth, aiLinkTone } from '../../utils/services/aiSelfHealing.js'
 import { createMediaRecorder } from '../../utils/mediaRecorder.js'
+import { createVoiceActivityDetector, rmsOf } from '../../utils/voiceActivity.js'
 import RecipeCard from './RecipeCard.jsx'
 import StorageTipCard from './StorageTipCard.jsx'
 
@@ -200,7 +203,23 @@ function WelcomeHero({ language, userName, onPromptClick, communityRole }) {
   )
 }
 
+// Photo messages are sent as "caption\n\nimage: url" (one image: line per
+// photo). Upload URLs are site-relative (/uploads/ai/...) or absolute.
+const IMAGE_LINE_RE = /^image:\s*((?:https?:\/\/|\/)\S+)\s*$/i
+
+function splitPhotoMessage(message) {
+  const images = []
+  const rest = []
+  for (const line of String(message || '').split('\n')) {
+    const m = line.match(IMAGE_LINE_RE)
+    if (m) images.push(m[1])
+    else rest.push(line)
+  }
+  return { caption: images.length ? rest.join('\n').trim() : '', images }
+}
+
 // ─── Date separator — "Today" / "Yesterday" / "Mon, May 22" ────────
+
 function formatSeparator(iso, language) {
   if (!iso) return null
   const d = new Date(iso)
@@ -1298,10 +1317,11 @@ function MessageBubble({
   }, [msg.suggestions, msg.suggestedActions, language, communityRole])
   const isVoiceMessage = msg.source === 'voice'
   const timeLabel = formatChatTime(msg.timestamp)
+  const photoParts = useMemo(() => splitPhotoMessage(msg.message), [msg.message])
 
   const handleFeedback = (rating) => {
     setFeedbackGiven(rating)
-    onFeedback?.(msg.id, rating)
+    Promise.resolve(onFeedback?.(msg.id, rating)).catch(() => {})
   }
 
   const handleCopy = useCallback(() => {
@@ -1335,7 +1355,7 @@ function MessageBubble({
   const userAvatarUrl = !avatarBroken ? currentUser?.avatar_url : null
 
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-3`}>
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-3`} data-nouri-role={msg.role}>
       <div className={`max-w-[85%] flex items-start gap-2 ${isUser ? 'flex-row-reverse' : ''}`}>
         {/* Nouri avatar (assistant) */}
         {!isUser && (
@@ -1379,16 +1399,24 @@ function MessageBubble({
                   : 'bg-white text-gray-900 rounded-bl-md border border-gray-200 shadow-sm'
             }`}
           >
-            {/* Inline photo message: show thumbnail instead of raw URL */}
-            {/^image:\s*https?:\/\//i.test(msg.message) ? (
-              <div className="flex items-center gap-2">
-                <img
-                  src={msg.message.replace(/^image:\s*/i, '')}
-                  alt="uploaded"
-                  className="max-h-32 max-w-[200px] rounded-lg object-cover ring-1 ring-white/20"
-                  onError={(e) => { e.currentTarget.style.display = 'none' }}
-                />
-                <span className="text-[11px] opacity-70">📷</span>
+            {/* Inline photo message: show thumbnails instead of raw URLs */}
+            {photoParts.images.length > 0 ? (
+              <div className="space-y-2">
+                {photoParts.caption && (
+                  <p className="whitespace-pre-wrap">{photoParts.caption}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {photoParts.images.map((src) => (
+                    <img
+                      key={src}
+                      src={src}
+                      alt="uploaded"
+                      className="max-h-32 max-w-[200px] rounded-lg object-cover ring-1 ring-white/20"
+                      onError={(e) => { e.currentTarget.style.display = 'none' }}
+                    />
+                  ))}
+                  <span className="text-[11px] opacity-70">📷</span>
+                </div>
               </div>
             ) : (
               // Defensive: if the model emits markdown image syntax
@@ -2395,7 +2423,13 @@ function AIChatPanel() {
   // Surface backend AI errors as a toast so the user sees what went wrong,
   // not just an error bubble inside the chat (which can be missed when scrolled).
   useEffect(() => {
-    if (!error || error === lastSurfacedErrorRef.current) return
+    // Each send clears error first, so the same failure on a later message
+    // still toasts; the ref only stops re-toasting one error on re-render.
+    if (!error) {
+      lastSurfacedErrorRef.current = null
+      return
+    }
+    if (error === lastSurfacedErrorRef.current) return
     lastSurfacedErrorRef.current = error
     toast.error(
       language === 'es'
@@ -2509,6 +2543,9 @@ function AIChatPanel() {
   }, [messages, applyToolResults, executeUIActionsFromToolResults, executeUIAction, MAP_TOOLS])
 
   const [isOpen, setIsOpen] = useState(false)
+  // Connection to the AI backend, shown in the header and on the closed
+  // bubble. Replaces the old full-page AIHealthBanner overlay.
+  const [linkTone, setLinkTone] = useState(() => aiLinkTone(aiHealth.getStatus()))
   const [isExpanded, setIsExpanded] = useState(false)
   const [inputText, setInputText] = useState('')
   const [showMenu, setShowMenu] = useState(false)
@@ -2571,6 +2608,9 @@ function AIChatPanel() {
   useEffect(() => {
     if (!canAttachFiles) setShowAttachMenu(false)
   }, [canAttachFiles])
+
+  // The monitor polls /api/ai/health on its own; just mirror what it reports.
+  useEffect(() => aiHealth.subscribe((status) => setLinkTone(aiLinkTone(status))), [])
 
   // When the user switches donor ↔ recipient, drop prior chat so Nouri
   // doesn't keep acting under the old role from history.
@@ -3183,11 +3223,16 @@ function AIChatPanel() {
       // Kick off the storage upload and the vision call in parallel so the
       // user sees the preview faster. Storage upload is optional; if it fails
       // (no auth, bucket missing) we fall back to a category-based image.
+      // .catch: if vision fails or finds no food we return before awaiting
+      // this, and a rejected upload would otherwise be unhandled.
       const uploadPromise = (async () => {
         if (!authUser?.id) return null
         const res = await aiChatService.uploadImage(uploadFile, authUser.id)
         return res?.url || null
-      })()
+      })().catch((err) => {
+        console.warn('Photo upload failed:', err?.message || err)
+        return null
+      })
 
       const { draft, confidence } = await aiChatService.visionListing(uploadFile, { userId: authUser?.id })
       if (sessionId !== uploadSessionRef.current) return  // user cancelled / new upload
@@ -3514,20 +3559,53 @@ function AIChatPanel() {
     setVoiceTranscript('')
     audioChunksRef.current = []
 
+    // Say why up front instead of recording and then failing: /api/ai/voice
+    // needs a signed-in user, and browsers only expose the mic on https.
+    if (!isAuthenticated) {
+      setVoiceError(language === 'es'
+        ? 'Inicia sesión para usar el chat de voz.'
+        : 'Sign in to use voice chat.')
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError(!window.isSecureContext
+        ? (language === 'es' ? 'El chat de voz necesita una conexión segura (https).' : 'Voice chat needs a secure (https) connection.')
+        : (language === 'es' ? 'Este navegador no admite el chat de voz. Prueba Chrome, Edge, Firefox o Safari.' : "This browser doesn't support voice chat. Try Chrome, Edge, Firefox or Safari."))
+      return
+    }
+
     try {
       // Get mic stream (reuse existing or request new)
       if (!mediaStreamRef.current || !mediaStreamRef.current.active) {
         mediaStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true })
       }
       const stream = mediaStreamRef.current
+      // Tracks are muted before Nouri speaks and unmuted when speech ends.
+      // If the reply never played (guide muted, form hint active) they stay
+      // muted, so recording would capture silence. The user is talking now.
+      stream.getAudioTracks().forEach((t) => { t.enabled = true })
 
-      // Set up audio analyser for VAD (voice activity detection)
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
-      const source = audioCtx.createMediaStreamSource(stream)
-      const analyser = audioCtx.createAnalyser()
-      analyser.fftSize = 512
-      analyser.smoothingTimeConstant = 0.3
-      source.connect(analyser)
+      // Set up audio analyser for VAD (voice activity detection). Optional:
+      // without Web Audio we still record, and the user taps to send.
+      let audioCtx = null
+      let source = null
+      let analyser = null
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+        // Created after an await, so iOS/Safari may start it suspended; a
+        // suspended context feeds the analyser zeros and VAD never hears speech.
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
+        source = audioCtx.createMediaStreamSource(stream)
+        analyser = audioCtx.createAnalyser()
+        analyser.fftSize = 2048
+        source.connect(analyser)
+      } catch (err) {
+        console.warn('[Voice] Web Audio unavailable; auto-stop disabled:', err?.message || err)
+        audioCtx?.close?.().catch(() => {})
+        audioCtx = null
+        source = null
+        analyser = null
+      }
       analyserRef.current = analyser
 
       // Prefer formats Whisper accepts reliably. Safari often lacks webm;
@@ -3543,8 +3621,8 @@ function AIChatPanel() {
       recorder.onstop = async () => {
         // Clean up analyser
         if (vadFrameRef.current) { cancelAnimationFrame(vadFrameRef.current); vadFrameRef.current = null }
-        source.disconnect()
-        audioCtx.close().catch(() => {})
+        source?.disconnect()
+        audioCtx?.close().catch(() => {})
         setAudioLevel(0)
 
         const chunks = audioChunksRef.current
@@ -3589,53 +3667,32 @@ function AIChatPanel() {
       mediaRecorderRef.current = recorder
       setIsVoiceListening(true)
 
-      // Voice Activity Detection — stop recording after silence
-      let speechDetected = false
-      let silenceStart = 0
-      const SILENCE_THRESHOLD = 12  // RMS level below which = silence
-      const SILENCE_DURATION = 2200 // ms of silence before auto-stop
-      const MAX_DURATION = 30000    // max recording duration
-      // If the user never starts speaking (e.g. a hands-free re-arm where they
-      // had nothing to add), don't hold the mic for the full MAX_DURATION —
-      // give up after a short grace window so we can stand down to standby.
-      const NO_SPEECH_TIMEOUT = 9000
-      const dataArray = new Uint8Array(analyser.frequencyBinCount)
-      const startTime = Date.now()
+      // Voice Activity Detection — stop recording after the user stops
+      // talking. Speech/silence are judged against this room's measured noise
+      // floor (see utils/voiceActivity.js); a fixed threshold never saw
+      // silence over real mic noise, so every turn ran to the 30s cap.
+      // No speech within 9s (e.g. a hands-free re-arm with nothing to add)
+      // also stops, so we can stand down to standby.
+      if (!analyser) {
+        // No level meter: rely on the user's tap, with the usual 30s cap.
+        silenceTimerRef.current = setTimeout(() => stopRecording(), 30000)
+        return
+      }
+      const vad = createVoiceActivityDetector()
+      const samples = new Float32Array(analyser.fftSize)
 
       const checkAudio = () => {
         if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return
 
-        // Auto-stop at max duration
-        if (Date.now() - startTime > MAX_DURATION) {
+        analyser.getFloatTimeDomainData(samples)
+        const rms = rmsOf(samples)
+        // Normalized 0..1 level for the orb meter; conversational speech
+        // sits around 0.02–0.15 RMS.
+        setAudioLevel(Math.min(1, Math.sqrt(rms / 0.15)))
+
+        if (vad.update(rms, performance.now()).stop) {
           stopRecording()
           return
-        }
-
-        // Auto-stop if no speech ever started within the grace window.
-        if (!speechDetected && Date.now() - startTime > NO_SPEECH_TIMEOUT) {
-          stopRecording()
-          return
-        }
-
-        analyser.getByteFrequencyData(dataArray)
-        let sum = 0
-        for (let i = 0; i < dataArray.length; i++) sum += dataArray[i]
-        const avg = sum / dataArray.length
-
-        // Publish a normalized 0..1 level for the UI. The VAD threshold sits
-        // around 15 and most speech peaks well under 80, so /80 keeps the
-        // meter responsive without clipping immediately on loud sounds.
-        setAudioLevel(Math.min(1, avg / 80))
-
-        if (avg > SILENCE_THRESHOLD) {
-          speechDetected = true
-          silenceStart = 0
-        } else if (speechDetected) {
-          if (!silenceStart) silenceStart = Date.now()
-          if (Date.now() - silenceStart > SILENCE_DURATION) {
-            stopRecording()
-            return
-          }
         }
 
         vadFrameRef.current = requestAnimationFrame(checkAudio)
@@ -3651,7 +3708,7 @@ function AIChatPanel() {
           : (language === 'es' ? 'No se pudo acceder al micrófono' : 'Could not access microphone')
       )
     }
-  }, [language, stopRecording])
+  }, [language, stopRecording, isAuthenticated])
 
   const enterVoiceMode = useCallback(() => {
     setVoiceMode(true)
@@ -3828,25 +3885,25 @@ function AIChatPanel() {
   useEffect(() => { endHandsFreeTurnRef.current = endHandsFreeTurn }, [endHandsFreeTurn])
 
   // Toggle handler — flips the feature and starts/stops the recognizer.
+  // Side effects live outside the state updater: React may call updaters
+  // twice (StrictMode), which would double-start the recognizer.
   const toggleWakeWord = useCallback(() => {
-    setWakeWordEnabled((prev) => {
-      const next = !prev
-      wakeWordEnabledRef.current = next
-      try {
-        localStorage.setItem('fm.ai.wakeword', next ? '1' : '0')
-        localStorage.removeItem('dg.ai.wakeword')
-      } catch { /* private mode */ }
-      if (next) {
-        if (!voiceModeRef.current
-            && (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording')) {
-          setTimeout(() => startWakeListeningRef.current?.(), 100)
-        }
-      } else {
-        handsFreeRef.current = false
-        stopWakeListening()
+    const next = !wakeWordEnabledRef.current
+    wakeWordEnabledRef.current = next
+    setWakeWordEnabled(next)
+    try {
+      localStorage.setItem('fm.ai.wakeword', next ? '1' : '0')
+      localStorage.removeItem('dg.ai.wakeword')
+    } catch { /* private mode */ }
+    if (next) {
+      if (!voiceModeRef.current
+          && (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording')) {
+        setTimeout(() => startWakeListeningRef.current?.(), 100)
       }
-      return next
-    })
+    } else {
+      handsFreeRef.current = false
+      stopWakeListening()
+    }
   }, [stopWakeListening])
 
   // Restore the saved preference on mount and arm the recognizer.
@@ -4011,6 +4068,15 @@ function AIChatPanel() {
     }
   }, [handleSend, isLoading, suggestionsOpen, filteredSuggestions, suggestionIndex, acceptSuggestion])
 
+  // Connection styling. 'off' deliberately does not animate: nothing is in
+  // progress, so a pulsing dot would promise a recovery that is not coming.
+  const LINK_STATUS_STYLES = {
+    ok: { dot: 'bg-emerald-500 animate-pulse shadow-emerald-400/60', text: 'text-emerald-600' },
+    retry: { dot: 'bg-amber-500 animate-pulse shadow-amber-400/60', text: 'text-amber-600' },
+    off: { dot: 'bg-gray-400 shadow-gray-300/60', text: 'text-gray-500' },
+  }
+  const linkStatus = LINK_STATUS_STYLES[linkTone] || LINK_STATUS_STYLES.ok
+
   // ─── Floating bubble (closed state) ──────
   if (!isOpen) {
     return (
@@ -4097,6 +4163,18 @@ function AIChatPanel() {
           <div className="absolute inset-0 rounded-full ring-2 ring-emerald-300/0 group-hover:ring-emerald-300/40 transition-all duration-300" />
         </button>
 
+        {/* AI link state, so a closed panel still shows it. Sits outside the
+            button so it never swallows the click that opens the panel. */}
+        {linkTone !== 'ok' && (
+          <span className="absolute top-0 right-0 pointer-events-none" role="status" aria-live="polite">
+            <span
+              className={`block w-3 h-3 rounded-full ring-2 ring-white shadow-sm ${linkStatus.dot}`}
+              aria-hidden="true"
+            />
+            <span className="sr-only">{aiLinkLabel(language, linkTone)}</span>
+          </span>
+        )}
+
         {/* Inline keyframes */}
         <style>{`
           @keyframes bob {
@@ -4164,15 +4242,20 @@ function AIChatPanel() {
           </div>
           <div>
             <h3 className="font-semibold text-sm text-gray-900 leading-tight">Nouri</h3>
-            <p className="text-emerald-600 text-[10px] flex items-center gap-1.5 leading-tight mt-0.5">
+            <p
+              className={`text-[10px] flex items-center gap-1.5 leading-tight mt-0.5 ${linkStatus.text}`}
+              aria-live="polite"
+            >
               <span
-                className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-sm shadow-emerald-400/60"
+                className={`w-1.5 h-1.5 rounded-full shadow-sm ${linkStatus.dot}`}
                 aria-hidden="true"
               />
               <span>
-                {isAuthenticated
-                  ? onlineToneLabel(language, getToneLabels(language)[tone] || tone)
-                  : chatT(language, 'signInForFeatures')}
+                {linkTone !== 'ok'
+                  ? aiLinkLabel(language, linkTone)
+                  : isAuthenticated
+                    ? onlineToneLabel(tone, language)
+                    : chatT(language, 'signInForFeatures')}
               </span>
             </p>
           </div>
@@ -4188,7 +4271,8 @@ function AIChatPanel() {
               if (newLang === chatLang(language)) return
               setLanguage(newLang)
               updateSetting('preferredLanguage', newLang)
-              sendMessage(languageSwitchPrompt(newLang))
+              // Pass lang: setLanguage() hasn't reached sendMessage's closure yet.
+              sendMessage(languageSwitchPrompt(newLang), { lang: newLang })
             }}
             className="text-emerald-600 hover:text-emerald-700 text-[11px] font-semibold px-2 py-1 rounded-full bg-emerald-50 border border-emerald-200 hover:border-emerald-300 max-w-[5.5rem] truncate"
             aria-label={chatT(language, 'chatLanguage')}

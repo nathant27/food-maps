@@ -1,14 +1,15 @@
-from fastapi import FastAPI, HTTPException, Depends, Request, Response
+from fastapi import FastAPI, HTTPException, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from sqlalchemy import text, func, case, inspect as sa_inspect
+from sqlalchemy import text, func, case, or_, true, inspect as sa_inspect
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from backend.aws_secrets import load_aws_secrets
-from dotenv import load_dotenv
+from backend.env_loader import load_project_env
+from backend.ai.errors import AIError
 import hmac
 import jwt
 import json
@@ -16,11 +17,13 @@ import os
 import re
 import secrets
 import string
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from passlib.context import CryptContext
 from backend.email_service import (
     send_reset_email,
     send_verification_email as send_verification_email_message,
+    send_volunteer_signup_email,
+    send_contact_message_email,
 )
 from backend.schemas import (
     DistributionCenterResponse,
@@ -30,8 +33,12 @@ from backend.schemas import (
     UserLoginRequest,
     ApprovalCodeGenerateRequest,
     AdminUserCommunityUpdate,
+    JoinCommunityRequest,
+    CommunityPrivateMapUpdate,
     ForgotPasswordRequest,
     ResetPasswordRequest,
+    ImpactEntryCreate,
+    ImpactEntryUpdate,
 )
 from backend.models import (
     Base, FoodResource, User, UserRole, FoodCategory, PerishabilityLevel,
@@ -39,7 +46,8 @@ from backend.models import (
     DonationReminder, RecurrenceFrequency, ReminderStatus, Feedback,
     FeedbackType, FeedbackStatus, SafetyReport, ReportType,
     FavoriteLocation, ListingCategory, PageContent, NewsletterSubscription,
-    ApprovalCode, PlatformSetting,
+    ApprovalCode, PlatformSetting, UserCommunity, public_listing_clause,
+    VolunteerSignup, ContactMessage, ImpactEntry,
 )
 # Register AI models on the shared Base so create_all() picks them up
 from backend.ai import models as ai_models  # noqa: F401
@@ -55,11 +63,19 @@ def generate_referral_code():
     alphabet = string.ascii_uppercase + string.digits
     return ''.join(secrets.choice(alphabet) for _ in range(8))
 
-app = FastAPI(title="Food Maps Agentic API", version="1.0.0")
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'), override=True)
-if os.getenv("USE_RDS", "").strip().lower() not in {"1", "true", "yes", "on"}:
-    load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env.local'), override=True)
+load_project_env()
 load_aws_secrets()
+
+# Interactive API docs expose every route and schema; keep them off in
+# production unless explicitly enabled.
+_api_docs_enabled = (os.getenv("ENABLE_API_DOCS") or "").strip().lower() in {"1", "true", "yes", "on"}
+app = FastAPI(
+    title="Do Good Food Maps Agentic API",
+    version="1.0.0",
+    docs_url="/docs" if _api_docs_enabled else None,
+    redoc_url="/redoc" if _api_docs_enabled else None,
+    openapi_url="/openapi.json" if _api_docs_enabled else None,
+)
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 # The document root. Only frontend/ is web-reachable; keeping it separate from
@@ -78,10 +94,34 @@ TWILIO_PHONE_NUMBER = os.getenv("TWILIO_PHONE_NUMBER")  # Default Twilio number
 
 
 
+DEFAULT_CORS_ORIGINS = (
+    "https://dogoodfoodmaps.com",
+    "https://www.dogoodfoodmaps.com",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+)
+
+
+def _cors_origins() -> List[str]:
+    """Origins allowed to call the API cross-site (CORS_ORIGINS, comma-separated).
+
+    The site itself is same-origin and unaffected; this only limits other
+    websites. CORS_ORIGINS=* restores the old allow-all behaviour.
+    """
+    raw = os.getenv("CORS_ORIGINS")
+    if raw and raw.strip():
+        return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+    origins = list(DEFAULT_CORS_ORIGINS)
+    public = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if public and public not in origins:
+        origins.append(public)
+    return origins
+
+
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -89,7 +129,14 @@ app.add_middleware(
 
 
 def _http_exception_response(exc: HTTPException) -> JSONResponse:
-    """Render an HTTPException without leaking internals on a 5xx."""
+    """Render an HTTPException without leaking internals on a 5xx.
+
+    AIError bodies are built from canned, localized text (never exception
+    strings), and the chat UI branches on their error_code/retryable, so
+    they pass through intact.
+    """
+    if isinstance(exc, AIError):
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
     if exc.status_code >= 500:
         return JSONResponse(status_code=exc.status_code, content={"detail": "Internal server error"})
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
@@ -158,6 +205,13 @@ MAX_API_BODY_BYTES = 64 * 1024
 UPLOAD_PATH_LIMITS = {
     "/api/ai/voice": 26 * 1024 * 1024,        # handler caps at 25MB
     "/api/ai/upload_image": 9 * 1024 * 1024,  # handler caps at 8MB
+    "/api/ai/vision-listing": 9 * 1024 * 1024,  # handler caps at 8MB
+    "/api/ai/transcribe": 26 * 1024 * 1024,   # handler caps at 25MB
+    # JSON routes that legitimately carry more than 64KB: a pasted CSV
+    # inventory in chat (message max 200k chars) and up to 100 bulk rows.
+    "/api/ai/chat": 512 * 1024,
+    "/api/ai/bulk-listings": 512 * 1024,
+    "/api/ai/enrich-listings": 512 * 1024,
 }
 
 
@@ -169,6 +223,25 @@ MAX_QUERY_STRING_BYTES = 2048
 MAX_QUERY_PARAM_NAME_CHARS = 64
 MAX_QUERY_PARAM_VALUE_CHARS = 512
 MAX_JSON_STRING_CHARS = 5000
+# Per-path override for routes whose payload is legitimately one long string.
+# The admin page editor stores a whole page's editable fields under one key,
+# and the Impact Story catalog puts every city and story in a single JSON
+# string, so 5000 chars rejects an ordinary save. Values here stay under
+# MAX_API_BODY_BYTES, which remains the real ceiling, and the handler still
+# sanitizes every field (see _sanitize_page_field_value).
+LONG_JSON_STRING_PATH_PREFIXES = (
+    ("/api/pages/", 60_000),
+    # Matches AIChatRequest.message max_length (pasted CSV inventories).
+    ("/api/ai/chat", 200_000),
+)
+
+
+def _max_json_string_chars_for(path: str) -> int:
+    lowered = (path or "").lower()
+    for prefix, limit in LONG_JSON_STRING_PATH_PREFIXES:
+        if lowered.startswith(prefix):
+            return limit
+    return MAX_JSON_STRING_CHARS
 MAX_JSON_KEY_CHARS = 128
 MAX_JSON_OBJECT_KEYS = 200
 MAX_JSON_ARRAY_ITEMS = 500
@@ -191,9 +264,11 @@ def _sanitize_text(value: str, *, max_chars: int, label: str) -> str:
     return value.strip()
 
 
-def _sanitize_json_payload(value: Any, depth: int = 0) -> Any:
+def _sanitize_json_payload(value: Any, depth: int = 0, max_string_chars: Optional[int] = None) -> Any:
     if depth > MAX_JSON_NESTING_DEPTH:
         raise HTTPException(status_code=400, detail="JSON payload is too deeply nested")
+
+    string_cap = MAX_JSON_STRING_CHARS if max_string_chars is None else max_string_chars
 
     if isinstance(value, dict):
         if len(value) > MAX_JSON_OBJECT_KEYS:
@@ -203,16 +278,16 @@ def _sanitize_json_payload(value: Any, depth: int = 0) -> Any:
             if not isinstance(key, str):
                 raise HTTPException(status_code=400, detail="JSON object keys must be strings")
             clean_key = _sanitize_text(key, max_chars=MAX_JSON_KEY_CHARS, label="JSON field name")
-            sanitized[clean_key] = _sanitize_json_payload(item, depth + 1)
+            sanitized[clean_key] = _sanitize_json_payload(item, depth + 1, string_cap)
         return sanitized
 
     if isinstance(value, list):
         if len(value) > MAX_JSON_ARRAY_ITEMS:
             raise HTTPException(status_code=413, detail="JSON array is too large")
-        return [_sanitize_json_payload(item, depth + 1) for item in value]
+        return [_sanitize_json_payload(item, depth + 1, string_cap) for item in value]
 
     if isinstance(value, str):
-        return _sanitize_text(value, max_chars=MAX_JSON_STRING_CHARS, label="JSON field value")
+        return _sanitize_text(value, max_chars=string_cap, label="JSON field value")
 
     # JSON scalar values allowed as-is.
     if isinstance(value, (int, float, bool)) or value is None:
@@ -286,7 +361,9 @@ async def _sanitize_api_input(request: Request, call_next):
                     except json.JSONDecodeError:
                         raise HTTPException(status_code=400, detail="Malformed JSON request body")
 
-                    sanitized_payload = _sanitize_json_payload(parsed)
+                    sanitized_payload = _sanitize_json_payload(
+                        parsed, max_string_chars=_max_json_string_chars_for(path)
+                    )
                     sanitized_body = json.dumps(sanitized_payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
                     await _set_request_body(request, sanitized_body)
                 elif "application/x-www-form-urlencoded" in content_type:
@@ -323,6 +400,11 @@ APPROVAL_VALIDATE_RATE_LIMIT_MAX_ATTEMPTS = 20
 APPROVAL_VALIDATE_RATE_LIMIT_WINDOW = timedelta(minutes=10)
 approval_validate_attempts_by_ip: Dict[str, List[datetime]] = {}
 approval_validate_attempts_lock = Lock()
+# Per-account cap on community joins: the per-IP limit trusts X-Forwarded-For.
+JOIN_COMMUNITY_RATE_LIMIT_MAX_ATTEMPTS = 10
+JOIN_COMMUNITY_RATE_LIMIT_WINDOW = timedelta(minutes=10)
+join_community_attempts_by_user: Dict[int, List[datetime]] = {}
+join_community_attempts_lock = Lock()
 
 APPROVAL_CODE_RE = re.compile(r"^[A-Z]{3}\d{6}$")
 
@@ -371,6 +453,20 @@ def _jwt_user_id(credentials: HTTPAuthorizationCredentials) -> int:
     return user_id
 
 
+def _optional_viewer(
+    credentials: Optional[HTTPAuthorizationCredentials],
+    db: Session,
+) -> Optional[User]:
+    """Signed-in user for endpoints that also serve anonymous visitors."""
+    if credentials is None or not getattr(credentials, "credentials", None):
+        return None
+    try:
+        user_id = _jwt_user_id(credentials)
+    except Exception:
+        return None
+    return db.query(User).filter(User.id == user_id).first()
+
+
 def _require_user_from_credentials(
     credentials: HTTPAuthorizationCredentials,
     db: Session,
@@ -396,7 +492,9 @@ def _ensure_local_sqlite_users(db: Session) -> None:
     """Seed known local accounts so role switching works without a prod sync."""
     db_url = (os.getenv("DATABASE_URL") or "").lower()
     allow = (os.getenv("ALLOW_SQLITE") or "").lower() in ("1", "true", "yes")
-    if not (db_url.startswith("sqlite") or allow):
+    # Both conditions, never either: these accounts have a known password,
+    # so they must never be seeded into a real (MySQL/RDS) database.
+    if not (db_url.startswith("sqlite") and allow) or os.getenv("AWS_SECRET_NAME"):
         return
     password = os.getenv("LOCAL_DEV_PASSWORD") or "password123"
     seeds = [
@@ -525,11 +623,30 @@ def _backfill_user_is_admin() -> None:
             print(f"[warn] is_admin backfill skipped: {exc}")
 
 
+def _backfill_user_communities() -> None:
+    """Give every user with a signup community a matching membership row."""
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO user_communities (user_id, community_id, approval_code, joined_at) "
+                "SELECT u.id, u.community_id, u.approval_number, COALESCE(u.created_at, CURRENT_TIMESTAMP) "
+                "FROM users u "
+                "WHERE u.community_id IS NOT NULL AND NOT EXISTS ("
+                "SELECT 1 FROM user_communities uc "
+                "WHERE uc.user_id = u.id AND uc.community_id = u.community_id)"
+            ))
+    except Exception as exc:
+        print(f"[warn] user_communities backfill skipped: {exc}")
+
+
 def _client_ip(request: Request) -> str:
-    """Best-effort client IP extraction with proxy header fallback."""
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
+    """Client IP for rate limiting.
+
+    Uvicorn runs with --proxy-headers (Dockerfile, start_server.sh), which
+    rewrites request.client from X-Forwarded-For only for trusted proxies
+    (FORWARDED_ALLOW_IPS). Reading the raw header here would let any client
+    spoof it and dodge the login/signup limits.
+    """
     if request.client and request.client.host:
         return request.client.host
     return "unknown"
@@ -653,6 +770,102 @@ async def _community_name_for_id(community_id: Optional[int]) -> Optional[str]:
     return None
 
 
+def _find_open_approval_code(db: Session, code: str) -> Optional[ApprovalCode]:
+    return (
+        db.query(ApprovalCode)
+        .filter(
+            ApprovalCode.code == code,
+            ApprovalCode.is_claimed == False,  # noqa: E712
+            ApprovalCode.is_revoked == False,  # noqa: E712
+        )
+        .first()
+    )
+
+
+def _cas_claim_approval_code(db: Session, code_row: ApprovalCode, user_id: int) -> bool:
+    """Claim the code only if it is still open; False means someone beat us to it."""
+    claimed = (
+        db.query(ApprovalCode)
+        .filter(
+            ApprovalCode.id == code_row.id,
+            ApprovalCode.is_claimed == False,  # noqa: E712
+            ApprovalCode.is_revoked == False,  # noqa: E712
+        )
+        .update(
+            {
+                ApprovalCode.is_claimed: True,
+                ApprovalCode.claimed_by: user_id,
+                ApprovalCode.claimed_at: datetime.utcnow(),
+            },
+            synchronize_session=False,
+        )
+    )
+    return bool(claimed)
+
+
+def _user_community_ids(db: Session, user: User) -> set:
+    """Every community the user belongs to, signup ("home") community included."""
+    ids = {
+        int(cid)
+        for (cid,) in db.query(UserCommunity.community_id).filter(UserCommunity.user_id == user.id)
+    }
+    if user.community_id is not None:
+        ids.add(int(user.community_id))
+    return ids
+
+
+def _private_maps_for_user(db: Session, user: Optional[User]) -> List[DistributionCenter]:
+    """Private-map communities the user can open (admins: all of them)."""
+    if user is None:
+        return []
+    query = db.query(DistributionCenter).filter(
+        DistributionCenter.private_map_enabled == True,  # noqa: E712
+        or_(DistributionCenter.is_active == True, DistributionCenter.is_active.is_(None)),  # noqa: E712
+    )
+    if not _user_is_admin(user):
+        ids = _user_community_ids(db, user)
+        if not ids:
+            return []
+        query = query.filter(DistributionCenter.id.in_(ids))
+    return query.order_by(DistributionCenter.name).all()
+
+
+def _listing_visible_clause(db: Session, user: Optional[User]):
+    """Listings the user may see or claim: public ones plus private ones on maps they can open."""
+    if user is not None and _user_is_admin(user):
+        return true()
+    map_ids = [c.id for c in _private_maps_for_user(db, user)]
+    if not map_ids:
+        return public_listing_clause()
+    return or_(public_listing_clause(), FoodResource.community_id.in_(map_ids))
+
+
+def _user_memberships(db: Session, user: User) -> List[Dict[str, Any]]:
+    ids = _user_community_ids(db, user)
+    if not ids:
+        return []
+    centers = {
+        c.id: c
+        for c in db.query(DistributionCenter).filter(DistributionCenter.id.in_(ids)).all()
+    }
+    joined = {
+        r.community_id: r.joined_at
+        for r in db.query(UserCommunity).filter(UserCommunity.user_id == user.id).all()
+    }
+    rows = []
+    for cid in ids:
+        center = centers.get(cid)
+        rows.append({
+            "community_id": cid,
+            "community_name": (center.name if center and center.name else f"Community #{cid}"),
+            "private_map_enabled": bool(center and center.private_map_enabled),
+            "is_home": user.community_id is not None and int(user.community_id) == cid,
+            "joined_at": joined[cid].isoformat() if joined.get(cid) else None,
+        })
+    rows.sort(key=lambda r: (not r["is_home"], r["community_name"].lower()))
+    return rows
+
+
 def _ip_email_key(request: Request, email: Optional[str]) -> str:
     ip = _client_ip(request)
     email_part = (email or "").strip().lower()
@@ -737,6 +950,25 @@ def serialize_user(user: Optional[User]) -> Optional[dict]:
         return {"id": getattr(user, "id", None), "name": getattr(user, "name", None)}
 
 
+def _parse_client_datetime(value: Any, label: str) -> Optional[datetime]:
+    """Parse an ISO-8601 time from the client into a naive UTC datetime.
+
+    Browsers send toISOString() values like 2026-10-15T01:30:00.000Z, which
+    MySQL rejects as a DATETIME literal. Blank clears the field."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        try:
+            parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid {label}")
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
 def serialize_listing(item: FoodResource, include_donor: bool = True, include_donor_contact: bool = False) -> dict:
     """Return a safe, client-friendly listing dict. Converts enums/datetimes and includes donor if available."""
     # Only include full donor details if listing is claimed, otherwise just include basic info
@@ -792,6 +1024,7 @@ def serialize_listing(item: FoodResource, include_donor: bool = True, include_do
         "coords_lat": getattr(item, "coords_lat", None),
         "coords_lng": getattr(item, "coords_lng", None),
         "community_id": getattr(item, "community_id", None),
+        "is_private": bool(getattr(item, "is_private", False)),
         "pickup_window_start": item.pickup_window_start.isoformat() if getattr(item, "pickup_window_start", None) else None,
         "pickup_window_end": item.pickup_window_end.isoformat() if getattr(item, "pickup_window_end", None) else None,
         "status": getattr(item, "status", None),
@@ -960,6 +1193,21 @@ async def serve_terms():
 async def serve_impact_story():
     return get_html_content("impactStory.html")
 
+@app.get("/admin/impact")
+async def admin_impact_link(request: Request):
+    """Same URL shape as DoGoods (/admin/impact?dateFilter=current-week).
+
+    The app is a single page at /index.html; ?tab=impact makes it open the
+    admin panel on Impact Data Entry once admin access is confirmed.
+    """
+    params = {"tab": "impact"}
+    for key, allowed in (("dateFilter", {"current-week", "current-month", "all"}),
+                         ("view", {"organizations", "communities"})):
+        value = request.query_params.get(key)
+        if value in allowed:
+            params[key] = value
+    return RedirectResponse(url=f"/index.html?{urlencode(params)}", status_code=302)
+
 @app.get("/nutrition.html")
 async def serve_nutrition():
     return RedirectResponse(url="/landing.html", status_code=302)
@@ -993,8 +1241,14 @@ ALLOWED_PAGE_IDS = frozenset({
     "terms",
     "cookies",
     "nutrition",
+    "donate",
 })
-MAX_PAGE_CONTENT_BYTES = 500_000
+# page_contents.content is a TEXT column: 65,535 bytes in MySQL, and the whole
+# request also has to fit MAX_API_BODY_BYTES. The old 500_000 was unreachable
+# through either, so a payload "within the limit" could still fail at the
+# column. Lifting this past ~64KB needs LONGTEXT and a dedicated route — see
+# "Impact Story catalog storage" in docs/ENGINEERING_ROADMAP.md.
+MAX_PAGE_CONTENT_BYTES = 60_000
 
 
 def _sanitize_page_field_value(value: Any) -> str:
@@ -1119,6 +1373,7 @@ async def get_me(credentials: HTTPAuthorizationCredentials = Depends(security), 
             "community_id": user.community_id,
             "community_name": community_name,
             "approval_number": user.approval_number,
+            "communities": _user_memberships(db, user),
             "phone": user.phone,
             "address": user.address,
             "coords_lat": user.coords_lat,
@@ -1155,6 +1410,7 @@ async def get_user_profile(credentials: HTTPAuthorizationCredentials = Depends(s
             "community_id": user.community_id,
             "community_name": community_name,
             "approval_number": user.approval_number,
+            "communities": _user_memberships(db, user),
             "phone": user.phone,
             "address": user.address,
             "coords_lat": user.coords_lat,
@@ -1449,10 +1705,11 @@ async def startup_event():
     )
     _add_missing_model_columns(
         User, FoodResource, DistributionCenter, FavoriteLocation, ListingCategory,
-        ApprovalCode, PlatformSetting,
+        ApprovalCode, PlatformSetting, UserCommunity, ImpactEntry,
         AIConversation, AIReminder, AIFeedback, AIUserPreference, AIGoal, AIBroadcast,
     )
     _backfill_user_is_admin()
+    _backfill_user_communities()
 
     # Local SQLite: ensure smoke accounts exist for role-switch testing.
     try:
@@ -1772,6 +2029,7 @@ async def admin_bulk_update_listing_categories(
 @app.get("/api/listings/get")
 def get_listings(
     limit: int = 100,
+    map_key: str = Query("public", alias="map"),
     db: Session = Depends(get_db),
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security)
 ):
@@ -1780,6 +2038,11 @@ def get_listings(
     - Recipients see: all available + their claimed listings
     - Donors see: all their listings (available, claimed, expired)
     - Unauthenticated: only available listings
+
+    `map` picks the map: "public" (default) excludes private listings, except
+    the viewer's own; a community id returns only that community's private
+    listings and requires access to its private map; "all" (admins only)
+    returns public and private listings together for moderation.
     """
     payload = None
     if credentials is not None:
@@ -1794,6 +2057,22 @@ def get_listings(
         except Exception as e:
             print(f"JWT decode error: {e}")
             raise HTTPException(status_code=401, detail="Invalid token")
+
+    private_map_id: Optional[int] = None
+    all_maps = False
+    if map_key == "all":
+        viewer = _optional_viewer(credentials, db)
+        if not (viewer and _user_is_admin(viewer)):
+            raise HTTPException(status_code=403, detail="You don't have access to this map")
+        all_maps = True
+    elif map_key and map_key != "public":
+        try:
+            private_map_id = int(map_key)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Unknown map")
+        viewer = _optional_viewer(credentials, db)
+        if private_map_id not in {c.id for c in _private_maps_for_user(db, viewer)}:
+            raise HTTPException(status_code=403, detail="You don't have access to this map")
     try:
         user_id = None
         user_role = None
@@ -1805,11 +2084,19 @@ def get_listings(
 
         # Return ALL listings - let frontend filter
         # This allows proper filtering for donors to see expired/claimed items
-        listings = (
-            db.query(FoodResource)
-            .order_by(FoodResource.created_at.desc())
-            .limit(limit)
-        ).all()
+        query = db.query(FoodResource)
+        if all_maps:
+            pass
+        elif private_map_id is not None:
+            query = query.filter(
+                FoodResource.is_private == True,  # noqa: E712
+                FoodResource.community_id == private_map_id,
+            )
+        elif user_id is not None:
+            query = query.filter(or_(public_listing_clause(), FoodResource.donor_id == int(user_id)))
+        else:
+            query = query.filter(public_listing_clause())
+        listings = query.order_by(FoodResource.created_at.desc()).limit(limit).all()
 
         def _to_timestamp(value):
             if not value:
@@ -1856,7 +2143,8 @@ def get_listings(
 
         for listing in listings:
             try:
-                serialized = serialize_listing(listing, include_donor=True, include_donor_contact=False)
+                # Admins get the donor's details (the admin panel shows "Posted by").
+                serialized = serialize_listing(listing, include_donor=True, include_donor_contact=viewer_is_admin)
 
                 effective_status = _effective_status(serialized)
                 serialized['status'] = effective_status
@@ -2020,7 +2308,10 @@ async def get_recommended_listings(
             pass
         
         # Get all available listings
-        listings = db.query(FoodResource).filter(FoodResource.status == "available").all()
+        listings = db.query(FoodResource).filter(
+            FoodResource.status == "available",
+            public_listing_clause(),
+        ).all()
         
         # Score each listing based on dietary compatibility
         scored_listings = []
@@ -2243,11 +2534,11 @@ async def update_listing(listing_id: int, request: Request, db: Session = Depend
             except Exception:
                 pass
         if pickup_start_provided:
-            item.pickup_window_start = pickup_start
+            item.pickup_window_start = _parse_client_datetime(pickup_start, "pickup start")
         if pickup_end_provided:
-            item.pickup_window_end = pickup_end
+            item.pickup_window_end = _parse_client_datetime(pickup_end, "pickup end")
         if expiration_date_provided:
-            item.expiration_date = expiration_date
+            item.expiration_date = _parse_client_datetime(expiration_date, "expiration date")
         if status is not None:
             # Validate against the canonical state list. Without this the
             # donor could set status to any string (including arbitrary
@@ -2381,15 +2672,7 @@ async def create_user(payload: UserRegisterRequest, request: Request, db: Sessio
             raise HTTPException(status_code=400, detail="Email already registered")
 
         # Look up an unclaimed, non-revoked code (CAS claim after user insert)
-        code_row = (
-            db.query(ApprovalCode)
-            .filter(
-                ApprovalCode.code == approval_raw,
-                ApprovalCode.is_claimed == False,  # noqa: E712
-                ApprovalCode.is_revoked == False,  # noqa: E712
-            )
-            .first()
-        )
+        code_row = _find_open_approval_code(db, approval_raw)
         if not code_row:
             # Same message for missing/claimed/revoked to avoid leaking status
             raise HTTPException(status_code=400, detail="Invalid or already used approval code")
@@ -2423,25 +2706,14 @@ async def create_user(payload: UserRegisterRequest, request: Request, db: Sessio
         
         db.add(user)
         db.flush()  # get user.id before claim
+        db.add(UserCommunity(
+            user_id=user.id,
+            community_id=code_row.community_id,
+            approval_code=code_row.code,
+        ))
 
         # CAS claim: only succeed if still unclaimed
-        claimed = (
-            db.query(ApprovalCode)
-            .filter(
-                ApprovalCode.id == code_row.id,
-                ApprovalCode.is_claimed == False,  # noqa: E712
-                ApprovalCode.is_revoked == False,  # noqa: E712
-            )
-            .update(
-                {
-                    ApprovalCode.is_claimed: True,
-                    ApprovalCode.claimed_by: user.id,
-                    ApprovalCode.claimed_at: datetime.utcnow(),
-                },
-                synchronize_session=False,
-            )
-        )
-        if not claimed:
+        if not _cas_claim_approval_code(db, code_row, user.id):
             db.rollback()
             raise HTTPException(status_code=400, detail="Invalid or already used approval code")
 
@@ -2813,6 +3085,117 @@ async def validate_approval_code(
     }
 
 
+@app.get("/api/user/communities")
+async def get_user_communities(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    """Communities the signed-in user belongs to."""
+    user = _require_user_from_credentials(credentials, db)
+    return {"communities": _user_memberships(db, user)}
+
+
+@app.post("/api/user/communities/join")
+async def join_community_with_code(
+    payload: JoinCommunityRequest,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    """Join an additional community by claiming one of its approval codes."""
+    enforce_approval_validate_rate_limit(request)
+    user = _require_user_from_credentials(credentials, db)
+    now = datetime.utcnow()
+    with join_community_attempts_lock:
+        attempts = [
+            ts for ts in join_community_attempts_by_user.get(user.id, [])
+            if ts > now - JOIN_COMMUNITY_RATE_LIMIT_WINDOW
+        ]
+        if len(attempts) >= JOIN_COMMUNITY_RATE_LIMIT_MAX_ATTEMPTS:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many join attempts. Please try again in a few minutes.",
+            )
+        attempts.append(now)
+        join_community_attempts_by_user[user.id] = attempts
+
+    code = _normalize_approval_code(payload.approval_code)
+    if not _approval_code_format_ok(code):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid approval code format. Use 3 letters followed by 6 digits (e.g. RBE123456).",
+        )
+    code_row = _find_open_approval_code(db, code)
+    if not code_row:
+        raise HTTPException(status_code=400, detail="Invalid or already used approval code")
+    # Check before claiming so a duplicate join doesn't burn the code.
+    if int(code_row.community_id) in _user_community_ids(db, user):
+        raise HTTPException(status_code=400, detail="You're already a member of this community")
+
+    db.add(UserCommunity(
+        user_id=user.id,
+        community_id=code_row.community_id,
+        approval_code=code_row.code,
+    ))
+    if user.community_id is None:
+        # First community becomes the home community, same as signup.
+        user.community_id = code_row.community_id
+        user.approval_number = code_row.code
+    db.flush()
+    if not _cas_claim_approval_code(db, code_row, user.id):
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Invalid or already used approval code")
+    db.commit()
+
+    memberships = _user_memberships(db, user)
+    joined = next(m for m in memberships if m["community_id"] == int(code_row.community_id))
+    return {"success": True, "community": joined, "communities": memberships}
+
+
+@app.get("/api/maps")
+async def get_available_maps(
+    db: Session = Depends(get_db),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security),
+):
+    """Maps the viewer can switch between: the public map plus private community maps."""
+    maps: List[Dict[str, Any]] = [{"key": "public", "label": "Public map", "community_id": None}]
+    viewer = _optional_viewer(credentials, db)
+    for center in _private_maps_for_user(db, viewer):
+        maps.append({"key": str(center.id), "label": center.name, "community_id": center.id})
+    return {"maps": maps}
+
+
+@app.put("/api/admin/communities/{community_id}/private-map")
+async def update_community_private_map(
+    community_id: int,
+    payload: CommunityPrivateMapUpdate,
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    """Turn a community's private map on/off, or hide its public pin."""
+    center = db.query(DistributionCenter).filter(DistributionCenter.id == community_id).first()
+    if not center:
+        raise HTTPException(status_code=404, detail="Community not found")
+    if payload.private_map_enabled is not None:
+        center.private_map_enabled = payload.private_map_enabled
+    if payload.hide_from_public is not None:
+        center.hide_from_public = payload.hide_from_public
+    db.commit()
+    db.refresh(center)
+    private_listings = (
+        db.query(FoodResource)
+        .filter(FoodResource.is_private == True, FoodResource.community_id == center.id)  # noqa: E712
+        .count()
+    )
+    return {
+        "success": True,
+        "id": center.id,
+        "private_map_enabled": bool(center.private_map_enabled),
+        "hide_from_public": bool(center.hide_from_public),
+        "private_listing_count": private_listings,
+    }
+
+
 @app.get("/api/admin/communities")
 async def get_admin_communities(admin_user: User = Depends(verify_admin)):
     """Active communities for approval-code generation and user assignment."""
@@ -3096,7 +3479,7 @@ async def admin_pending_listings(
         .all()
     )
     listings = [
-        serialize_listing(r, include_donor=True, include_donor_contact=False) for r in rows
+        serialize_listing(r, include_donor=True, include_donor_contact=True) for r in rows
     ]
     return {"count": len(listings), "listings": listings}
 
@@ -3364,10 +3747,20 @@ def auto_release_claim(listing_id: int):
 # ============================================
 
 @app.get("/api/centers", response_model=List[DistributionCenterResponse])
-async def get_distribution_centers(db: Session = Depends(get_db)):
-    """Get all distribution centers"""
+async def get_distribution_centers(
+    db: Session = Depends(get_db),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security),
+):
+    """Get all distribution centers (map-only communities are admin-only)."""
     try:
-        centers = db.query(DistributionCenter).all()
+        query = db.query(DistributionCenter)
+        viewer = _optional_viewer(credentials, db)
+        if not (viewer and _user_is_admin(viewer)):
+            query = query.filter(or_(
+                DistributionCenter.hide_from_public == False,  # noqa: E712
+                DistributionCenter.hide_from_public.is_(None),
+            ))
+        centers = query.all()
         return centers
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -3521,7 +3914,11 @@ async def delete_distribution_center(center_id: int, admin_user: User = Depends(
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/centers/{center_id}", response_model=DistributionCenterWithInventory)
-async def get_distribution_center(center_id: int, db: Session = Depends(get_db)):
+async def get_distribution_center(
+    center_id: int,
+    db: Session = Depends(get_db),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security),
+):
     """Get a specific distribution center with inventory"""
     try:
         center = db.query(DistributionCenter).filter(
@@ -3530,6 +3927,10 @@ async def get_distribution_center(center_id: int, db: Session = Depends(get_db))
         
         if not center:
             raise HTTPException(status_code=404, detail="Distribution center not found")
+        if center.hide_from_public:
+            viewer = _optional_viewer(credentials, db)
+            if not (viewer and _user_is_admin(viewer)):
+                raise HTTPException(status_code=404, detail="Distribution center not found")
         
         return center
     except HTTPException:
@@ -3556,6 +3957,7 @@ async def get_center_inventory(center_id: int, db: Session = Depends(get_db)):
             db.query(FoodResource)
             .filter(FoodResource.community_id == center_id)
             .filter(FoodResource.status == "available")
+            .filter(public_listing_clause())
             .order_by(FoodResource.created_at.desc())
             .all()
         )
@@ -3587,6 +3989,8 @@ async def claim_listing(listing_id: int, db: Session = Depends(get_db), credenti
 
         uid_int = int(user_id)
         now = datetime.utcnow()
+        claimant = db.query(User).filter(User.id == uid_int).first()
+        visible = _listing_visible_clause(db, claimant)
 
         # Atomic claim: only one concurrent caller can transition
         # 'available' -> 'pending_confirmation'. Prevents the read-then-
@@ -3598,6 +4002,7 @@ async def claim_listing(listing_id: int, db: Session = Depends(get_db), credenti
                 FoodResource.id == listing_id,
                 FoodResource.status == "available",
                 FoodResource.donor_id != uid_int,
+                visible,
             )
             .update(
                 {
@@ -3609,7 +4014,7 @@ async def claim_listing(listing_id: int, db: Session = Depends(get_db), credenti
             )
         )
         if not updated:
-            item = db.query(FoodResource).filter(FoodResource.id == listing_id).first()
+            item = db.query(FoodResource).filter(FoodResource.id == listing_id, visible).first()
             db.rollback()
             if not item:
                 raise HTTPException(status_code=404, detail="Listing not found")
@@ -3978,7 +4383,7 @@ async def verify_email_endpoint(token: str, db: Session = Depends(get_db)):
         <!DOCTYPE html>
         <html>
         <head>
-            <title>Email Verified - Food Maps</title>
+            <title>Email Verified - Do Good Food Maps</title>
             <style>
                 body {
                     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -4025,7 +4430,7 @@ async def verify_email_endpoint(token: str, db: Session = Depends(get_db)):
                 <div class="icon">✅</div>
                 <h1>Email Verified!</h1>
                 <p>Your email has been successfully verified. Your trust score has increased by 5 points!</p>
-                <a href="/" class="button">Return to Food Maps</a>
+                <a href="/" class="button">Return to Do Good Food Maps</a>
             </div>
         </body>
         </html>
@@ -4036,7 +4441,7 @@ async def verify_email_endpoint(token: str, db: Session = Depends(get_db)):
         <!DOCTYPE html>
         <html>
         <head>
-            <title>Link Expired - Food Maps</title>
+            <title>Link Expired - Do Good Food Maps</title>
             <style>
                 body {
                     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -4083,7 +4488,7 @@ async def verify_email_endpoint(token: str, db: Session = Depends(get_db)):
                 <div class="icon">⏰</div>
                 <h1>Link Expired</h1>
                 <p>This verification link has expired. Please request a new verification email from your account settings.</p>
-                <a href="/" class="button">Return to Food Maps</a>
+                <a href="/" class="button">Return to Do Good Food Maps</a>
             </div>
         </body>
         </html>
@@ -4248,7 +4653,7 @@ async def update_trust_score(
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/listings/create")
-async def create_listing(donor_id: int, title: str, desc: str, category: FoodCategory, qty: float, unit: str, perishability: PerishabilityLevel, address: str,  pickup_start: str, pickup_end: str, est_w: float = 0, images: Optional[str] = None, db: Session = Depends(get_db), credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security)):
+async def create_listing(title: str, desc: str, category: FoodCategory, qty: float, unit: str, perishability: PerishabilityLevel, address: str,  pickup_start: str, pickup_end: str, est_w: float = 0, images: Optional[str] = None, is_private: bool = False, map_community_id: Optional[int] = None, donor_id: Optional[int] = None, db: Session = Depends(get_db), credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security)):
     """
     Create a FoodResource and attempt server-side geocoding using Mapbox when an address is provided
     and coords are not supplied. Returns the created listing as JSON.
@@ -4256,34 +4661,22 @@ async def create_listing(donor_id: int, title: str, desc: str, category: FoodCat
     `images` may be a JSON-encoded array of URL strings (e.g. paths returned by
     /api/ai/upload_image) to attach as listing photos.
 
-    SECURITY: the authoritative donor_id is taken from the JWT (Authorization
-    header). The legacy `donor_id` URL parameter is kept for backward
-    compatibility but is IGNORED when a valid token is present — otherwise a
-    stale `localStorage.current_user` on the client could cause a listing to
-    be attributed to the wrong user (and surface that user's profile address
-    on the listing card).
+    `is_private` posts the listing only to the private map of
+    `map_community_id`, which must be a private map the donor can open.
+
+    SECURITY: a valid JWT is required and the donor is always the token's
+    user. The legacy `donor_id` URL parameter is accepted but ignored, so a
+    caller can't post as someone else by naming their id (S-14).
     """
     try:
-        # Resolve the authenticated donor from the JWT. Fall back to the URL
-        # parameter only if no token was supplied (legacy callers); never
-        # silently trust a client-supplied id when auth context disagrees.
-        authed_donor_id: Optional[int] = None
-        if credentials and getattr(credentials, "credentials", None):
-            try:
-                payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-                sub = payload.get("sub") if isinstance(payload, dict) else None
-                if sub is not None:
-                    authed_donor_id = int(sub)
-            except Exception:
-                raise HTTPException(status_code=401, detail="Your session is missing or expired. Please sign in to continue.")
-
-        if authed_donor_id is not None:
-            if int(donor_id) != authed_donor_id:
-                try:
-                    print(f"[create_listing] overriding client donor_id={donor_id} with authenticated id={authed_donor_id}")
-                except Exception:
-                    pass
-            donor_id = authed_donor_id
+        session_error = "Your session is missing or expired. Please sign in to continue."
+        if not (credentials and getattr(credentials, "credentials", None)):
+            raise HTTPException(status_code=401, detail=session_error)
+        try:
+            payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+            donor_id = int(payload["sub"])
+        except Exception:
+            raise HTTPException(status_code=401, detail=session_error)
 
         # Enforce that donor has a phone number on file
         donor = db.query(User).filter(User.id == int(donor_id)).first()
@@ -4291,6 +4684,13 @@ async def create_listing(donor_id: int, title: str, desc: str, category: FoodCat
             raise HTTPException(status_code=404, detail="Donor not found")
         if not donor.phone or len(str(donor.phone).strip()) < 7:
             raise HTTPException(status_code=400, detail="A valid phone number is required to create a listing")
+
+        listing_community_id = None
+        if is_private:
+            allowed = {c.id for c in _private_maps_for_user(db, donor)}
+            if map_community_id is None or int(map_community_id) not in allowed:
+                raise HTTPException(status_code=403, detail="You can't post to that private map")
+            listing_community_id = int(map_community_id)
 
         # Validate and normalize the optional images parameter. We store a
         # JSON-encoded array of URL strings; reject anything else to avoid
@@ -4334,11 +4734,13 @@ async def create_listing(donor_id: int, title: str, desc: str, category: FoodCat
             qty=qty,
             unit=unit,
             perishability=perishability,
-            pickup_window_start=pickup_start,
-            pickup_window_end=pickup_end,
+            pickup_window_start=_parse_client_datetime(pickup_start, "pickup start"),
+            pickup_window_end=_parse_client_datetime(pickup_end, "pickup end"),
             address=address,
             images=images_json,
             status=listing_status,
+            is_private=bool(is_private),
+            community_id=listing_community_id,
             created_at=datetime.utcnow()
         )
 
@@ -4386,6 +4788,8 @@ async def create_listing(donor_id: int, title: str, desc: str, category: FoodCat
                 else "Listing created successfully."
             ),
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -5780,6 +6184,460 @@ async def deactivate_newsletter_subscriber(
 
 
 # -----------------------------
+# Volunteer signups
+# -----------------------------
+
+VOLUNTEER_HELP = {
+    "verify_listings": "Verify food listings",
+    "delivery_driver": "Home delivery driver",
+    "outreach": "Community outreach",
+    "data_entry": "Data entry & site updates",
+    "translation": "Translation",
+    "events": "Events & tabling",
+}
+VOLUNTEER_AVAILABILITY = {
+    "weekday_mornings": "Weekday mornings",
+    "weekday_afternoons": "Weekday afternoons",
+    "evenings": "Evenings",
+    "weekends": "Weekends",
+}
+VOLUNTEER_CITIES = {
+    "Alameda",
+    "Oakland",
+    "Berkeley",
+    "San Leandro",
+    "Hayward",
+    "Fremont",
+    "Other East Bay",
+    "Outside the East Bay",
+}
+VOLUNTEER_CAR = {"Yes", "No", "Sometimes"}
+
+
+def _volunteer_choices(raw, allowed: dict, label: str) -> list:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise HTTPException(status_code=400, detail=f"Choose {label} from the list.")
+    cleaned = []
+    for item in raw:
+        value = str(item or "").strip()
+        if not value:
+            continue
+        if value not in allowed:
+            raise HTTPException(status_code=400, detail=f"Choose {label} from the list.")
+        if value not in cleaned:
+            cleaned.append(value)
+    return cleaned
+
+
+def _notify_volunteer_admins(db: Session, fields: dict) -> None:
+    admins = db.query(User).filter(
+        or_(User.is_admin.is_(True), User.role == UserRole.ADMIN)
+    ).all()
+    seen = set()
+    for admin in admins:
+        address = (admin.email or "").strip()
+        key = address.lower()
+        if not address or key in seen:
+            continue
+        seen.add(key)
+        try:
+            send_volunteer_signup_email(address, fields)
+        except Exception as exc:
+            print(f"Volunteer signup email failed for {address}: {exc}")
+
+
+@app.post("/api/volunteer-signups")
+async def create_volunteer_signup(request: Request, db: Session = Depends(get_db)):
+    """Public volunteer form. Saves the signup, then emails admins."""
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    full_name = str(data.get("full_name") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
+    if not full_name:
+        raise HTTPException(status_code=400, detail="Please enter your full name.")
+    if not email or not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+
+    phone = str(data.get("phone") or "").strip()[:50] or None
+    languages = str(data.get("languages") or "").strip()[:255] or None
+    notes = str(data.get("notes") or "").strip()[:4000] or None
+    city = str(data.get("city") or "").strip() or None
+    has_car = str(data.get("has_car") or "").strip() or None
+    if city and city not in VOLUNTEER_CITIES:
+        raise HTTPException(status_code=400, detail="Please choose a city from the list.")
+    if has_car and has_car not in VOLUNTEER_CAR:
+        raise HTTPException(status_code=400, detail="Please choose whether you have a car.")
+
+    help_ids = _volunteer_choices(data.get("help"), VOLUNTEER_HELP, "a way to help")
+    if not help_ids:
+        raise HTTPException(status_code=400, detail="Choose at least one way you'd like to help.")
+    availability_ids = _volunteer_choices(
+        data.get("availability"), VOLUNTEER_AVAILABILITY, "your availability"
+    )
+
+    row = VolunteerSignup(
+        full_name=full_name[:255],
+        email=email[:255],
+        phone=phone,
+        city=city,
+        languages=languages,
+        help_choices=json.dumps(help_ids),
+        availability=json.dumps(availability_ids),
+        has_car=has_car,
+        notes=notes,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+
+    _notify_volunteer_admins(db, {
+        "full_name": row.full_name,
+        "email": row.email,
+        "phone": row.phone or "",
+        "city": row.city or "",
+        "languages": row.languages or "",
+        "help": ", ".join(VOLUNTEER_HELP[item] for item in help_ids),
+        "availability": ", ".join(VOLUNTEER_AVAILABILITY[item] for item in availability_ids),
+        "has_car": row.has_car or "",
+        "notes": row.notes or "",
+    })
+    return {
+        "success": True,
+        "message": "Thanks for signing up to volunteer.",
+        "id": row.id,
+    }
+
+
+# -----------------------------
+# Contact messages
+# -----------------------------
+
+CONTACT_TOPICS = {
+    "story": "Share a local story",
+    "question": "General question",
+    "partner": "Partner with us",
+    "listing": "Update a food listing",
+    "other": "Something else",
+}
+
+
+def _notify_contact_admins(db: Session, fields: dict) -> None:
+    admins = db.query(User).filter(
+        or_(User.is_admin.is_(True), User.role == UserRole.ADMIN)
+    ).all()
+    seen = set()
+    for admin in admins:
+        address = (admin.email or "").strip()
+        key = address.lower()
+        if not address or key in seen:
+            continue
+        seen.add(key)
+        try:
+            send_contact_message_email(address, fields)
+        except Exception as exc:
+            print(f"Contact message email failed for {address}: {exc}")
+
+
+@app.post("/api/contact-messages")
+async def create_contact_message(request: Request, db: Session = Depends(get_db)):
+    """Public contact form. Saves the message, then emails admins."""
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    full_name = str(data.get("full_name") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
+    message = str(data.get("message") or "").strip()
+    topic = str(data.get("topic") or "").strip()
+    if not full_name:
+        raise HTTPException(status_code=400, detail="Please enter your full name.")
+    if not email or not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    if topic not in CONTACT_TOPICS:
+        raise HTTPException(status_code=400, detail="Please choose a topic from the list.")
+    if not message:
+        raise HTTPException(status_code=400, detail="Please write a message.")
+
+    city = str(data.get("city") or "").strip() or None
+    if city and city not in VOLUNTEER_CITIES:
+        raise HTTPException(status_code=400, detail="Please choose a city from the list.")
+
+    row = ContactMessage(
+        full_name=full_name[:255],
+        email=email[:255],
+        phone=str(data.get("phone") or "").strip()[:50] or None,
+        city=city,
+        topic=topic,
+        message=message[:8000],
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+
+    _notify_contact_admins(db, {
+        "full_name": row.full_name,
+        "email": row.email,
+        "phone": row.phone or "",
+        "city": row.city or "",
+        "topic": CONTACT_TOPICS[topic],
+        "message": row.message,
+    })
+    return {
+        "success": True,
+        "message": "Thanks for reaching out.",
+        "id": row.id,
+    }
+
+
+# -----------------------------
+# Impact Data Entry (admin)
+# -----------------------------
+# Port of DoGoods /admin/impact. Organization rows log food saved / donated
+# by a partner; community rows log families and school staff helped and food
+# given at a distribution center. Totals are aggregated on read
+# (/api/admin/impact/summary) instead of DoGoods' "Sync Metrics" copy step.
+
+# Organizations offered in the entry form before any have been used here
+# (DoGoods utils/organizations.js). Names already entered are added on top.
+DEFAULT_IMPACT_ORGANIZATIONS = (
+    "The Cheese Board Collective",
+    "Alameda County Community Food Bank",
+    "Semifreddi's",
+    "Alameda Food Bank",
+    "Community Kitchen",
+    "Berkeley Pizza Collective",
+    "Food Shift",
+    "Food Recovery",
+)
+
+_IMPACT_ORG_FIELDS = {"organization", "food_saved_from_waste_lb", "food_donated_lb"}
+_IMPACT_COMMUNITY_FIELDS = {"community_id", "families_helped", "school_staff_helped", "food_given_lb"}
+
+
+def _impact_entry_dict(row: ImpactEntry) -> dict:
+    return {
+        "id": row.id,
+        "date": row.date.isoformat() if row.date else None,
+        "kind": "organization" if row.organization else "community",
+        "organization": row.organization,
+        "food_saved_from_waste_lb": row.food_saved_from_waste_lb or 0,
+        "food_donated_lb": row.food_donated_lb or 0,
+        "community_id": row.community_id,
+        "community_name": row.community_name,
+        "families_helped": row.families_helped or 0,
+        "school_staff_helped": row.school_staff_helped or 0,
+        "food_given_lb": row.food_given_lb or 0,
+        "notes": row.notes,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+def _impact_community_or_400(db: Session, community_id: int) -> DistributionCenter:
+    center = db.query(DistributionCenter).filter(DistributionCenter.id == community_id).first()
+    if center is None:
+        raise HTTPException(status_code=400, detail="Unknown community")
+    return center
+
+
+def _impact_date_range(start: Optional[str], end: Optional[str]):
+    def parse(value, name):
+        if not value:
+            return None
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"{name} must be YYYY-MM-DD")
+    return parse(start, "start"), parse(end, "end")
+
+
+@app.get("/api/admin/impact")
+async def list_impact_entries(
+    start: Optional[str] = Query(None),
+    end: Optional[str] = Query(None),
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    """All impact entries, newest first; optional inclusive date range."""
+    start_d, end_d = _impact_date_range(start, end)
+    query = db.query(ImpactEntry)
+    if start_d:
+        query = query.filter(ImpactEntry.date >= start_d)
+    if end_d:
+        query = query.filter(ImpactEntry.date <= end_d)
+    rows = query.order_by(ImpactEntry.date.desc(), ImpactEntry.id.desc()).all()
+    return {
+        "entries": [_impact_entry_dict(r) for r in rows],
+        "total": db.query(func.count(ImpactEntry.id)).scalar() or 0,
+    }
+
+
+@app.get("/api/admin/impact/options")
+async def impact_entry_options(
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    """Choices for the entry form: active communities and known organizations."""
+    centers = (
+        db.query(DistributionCenter.id, DistributionCenter.name)
+        .filter(DistributionCenter.is_active == True)  # noqa: E712
+        .order_by(DistributionCenter.name.asc())
+        .all()
+    )
+    used = [
+        name for (name,) in db.query(ImpactEntry.organization)
+        .filter(ImpactEntry.organization.isnot(None)).distinct().all()
+        if name
+    ]
+    seen, organizations = set(), []
+    for name in [*DEFAULT_IMPACT_ORGANIZATIONS, *used]:
+        if name.lower() not in seen:
+            seen.add(name.lower())
+            organizations.append(name)
+    return {
+        "communities": [{"id": c.id, "name": c.name} for c in centers if c.name],
+        "organizations": sorted(organizations, key=str.lower),
+    }
+
+
+@app.post("/api/admin/impact")
+async def create_impact_entry(
+    payload: ImpactEntryCreate,
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    data = payload.model_dump()
+    if payload.organization:
+        # Organization rows carry no community metrics, and vice versa.
+        for field in _IMPACT_COMMUNITY_FIELDS:
+            data.pop(field, None)
+        row = ImpactEntry(**data, created_by=admin_user.id)
+    else:
+        center = _impact_community_or_400(db, payload.community_id)
+        for field in _IMPACT_ORG_FIELDS:
+            data.pop(field, None)
+        row = ImpactEntry(**data, community_name=center.name, created_by=admin_user.id)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _impact_entry_dict(row)
+
+
+@app.patch("/api/admin/impact/{entry_id}")
+async def update_impact_entry(
+    entry_id: int,
+    payload: ImpactEntryUpdate,
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.query(ImpactEntry).filter(ImpactEntry.id == entry_id).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Impact entry not found")
+    changes = payload.model_dump(exclude_unset=True)
+    is_org = bool(row.organization)
+    wrong_kind = changes.keys() & (_IMPACT_COMMUNITY_FIELDS if is_org else _IMPACT_ORG_FIELDS)
+    if wrong_kind:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{'Organization' if is_org else 'Community'} entries have no {sorted(wrong_kind)[0]} field",
+        )
+    for field in ("date", "organization", "community_id"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(status_code=400, detail=f"{field} cannot be empty")
+    if "community_id" in changes:
+        row.community_name = _impact_community_or_400(db, changes["community_id"]).name
+    for field, value in changes.items():
+        setattr(row, field, value)
+    db.commit()
+    db.refresh(row)
+    return _impact_entry_dict(row)
+
+
+@app.delete("/api/admin/impact/{entry_id}")
+async def delete_impact_entry(
+    entry_id: int,
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.query(ImpactEntry).filter(ImpactEntry.id == entry_id).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Impact entry not found")
+    db.delete(row)
+    db.commit()
+    return {"deleted": entry_id}
+
+
+@app.get("/api/admin/impact/summary")
+async def impact_summary(
+    start: Optional[str] = Query(None),
+    end: Optional[str] = Query(None),
+    admin_user: User = Depends(verify_admin),
+    db: Session = Depends(get_db),
+):
+    """Totals per community, per organization and overall for a date range."""
+    start_d, end_d = _impact_date_range(start, end)
+
+    def scoped(query):
+        if start_d:
+            query = query.filter(ImpactEntry.date >= start_d)
+        if end_d:
+            query = query.filter(ImpactEntry.date <= end_d)
+        return query
+
+    community_rows = scoped(
+        db.query(
+            ImpactEntry.community_id,
+            func.max(ImpactEntry.community_name),
+            func.coalesce(func.sum(ImpactEntry.food_given_lb), 0),
+            func.coalesce(func.sum(ImpactEntry.families_helped), 0),
+            func.coalesce(func.sum(ImpactEntry.school_staff_helped), 0),
+            func.count(ImpactEntry.id),
+        ).filter(ImpactEntry.community_id.isnot(None))
+    ).group_by(ImpactEntry.community_id).all()
+    org_rows = scoped(
+        db.query(
+            ImpactEntry.organization,
+            func.coalesce(func.sum(ImpactEntry.food_saved_from_waste_lb), 0),
+            func.coalesce(func.sum(ImpactEntry.food_donated_lb), 0),
+            func.count(ImpactEntry.id),
+        ).filter(ImpactEntry.organization.isnot(None))
+    ).group_by(ImpactEntry.organization).all()
+
+    communities = [
+        {"community_id": cid, "community_name": name, "food_given_lb": float(food),
+         "families_helped": int(fam), "school_staff_helped": int(staff), "entries": n}
+        for cid, name, food, fam, staff, n in community_rows
+    ]
+    organizations = [
+        {"organization": org, "food_saved_from_waste_lb": float(saved),
+         "food_donated_lb": float(donated), "entries": n}
+        for org, saved, donated, n in org_rows
+    ]
+    communities.sort(key=lambda c: (c["community_name"] or "").lower())
+    organizations.sort(key=lambda o: o["organization"].lower())
+    return {
+        "communities": communities,
+        "organizations": organizations,
+        "totals": {
+            "food_saved_from_waste_lb": sum(o["food_saved_from_waste_lb"] for o in organizations),
+            "food_donated_lb": sum(o["food_donated_lb"] for o in organizations),
+            "food_given_lb": sum(c["food_given_lb"] for c in communities),
+            "families_helped": sum(c["families_helped"] for c in communities),
+            "school_staff_helped": sum(c["school_staff_helped"] for c in communities),
+        },
+    }
+
+
+# -----------------------------
 # Feedback System Endpoints
 # -----------------------------
 
@@ -6722,7 +7580,8 @@ async def get_recent_listings(
         # Get recent listings
         listings = db.query(FoodResource).filter(
             FoodResource.created_at >= time_threshold,
-            FoodResource.available == True
+            FoodResource.available == True,
+            public_listing_clause(),
         ).all()
         
         # Serialize listings

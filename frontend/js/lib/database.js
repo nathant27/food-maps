@@ -3,6 +3,16 @@ window.databaseService = {
   listings: [],
   isConnected: true,
 
+  // Which map the listings feed shows: 'public' or a private community id.
+  activeMap: (() => {
+    try { return localStorage.getItem('foodmaps_active_map') || 'public'; } catch (_) { return 'public'; }
+  })(),
+
+  setActiveMap(key) {
+    this.activeMap = key ? String(key) : 'public';
+    try { localStorage.setItem('foodmaps_active_map', this.activeMap); } catch (_) { /* ignore */ }
+  },
+
   getAuthToken() {
     return localStorage.getItem('auth_token') || localStorage.getItem('token');
   },
@@ -12,6 +22,7 @@ window.databaseService = {
       const params = new URLSearchParams();
       params.append('limit', limit);
       params.append('include_claimed_for_me', include_claimed_for_me);
+      if (this.activeMap && this.activeMap !== 'public') params.append('map', this.activeMap);
 
       const token = this.getAuthToken();
       const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
@@ -39,6 +50,13 @@ window.databaseService = {
           window.location.reload();
         }
         return { success: false, error: 'Session expired' };
+      }
+
+      if (response.status === 403 && this.activeMap !== 'public') {
+        // Lost access to the private map (left it, signed out): fall back to public.
+        this.setActiveMap('public');
+        try { window.dispatchEvent(new CustomEvent('foodmaps:active_map_reset')); } catch (_) { /* ignore */ }
+        return this.getListings(limit, include_claimed_for_me);
       }
 
       if (!response.ok) {
@@ -141,6 +159,10 @@ window.databaseService = {
       params.append('pickup_start', listingData.pickup_start);
       params.append('pickup_end', listingData.pickup_end);
       if (listingData.est_w) params.append('est_w', listingData.est_w);
+      if (listingData.is_private && listingData.map_community_id != null) {
+        params.append('is_private', 'true');
+        params.append('map_community_id', listingData.map_community_id);
+      }
       if (Array.isArray(listingData.images) && listingData.images.length) {
         try {
           params.append('images', JSON.stringify(listingData.images));

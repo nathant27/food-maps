@@ -5,6 +5,7 @@
      that value, letting lower page elements (e.g. an admin button at
      z-50) render on top of the open chat despite its z-[60] backdrop. */
   pointer-events: none;
+  font-family: var(--fm-font-sans);
 }
 
 #nouri-ai-root > * {
@@ -16,6 +17,7 @@
   right: 16px;
   bottom: 16px;
   z-index: 45;
+  font-family: var(--fm-font-sans);
   width: min(420px, calc(100vw - 24px));
   max-height: min(720px, calc(100vh - 80px));
   box-shadow: 0 12px 40px rgba(15, 23, 42, 0.25);

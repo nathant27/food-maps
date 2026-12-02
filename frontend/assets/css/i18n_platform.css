@@ -1,3 +1,196 @@
+:root {
+  --fm-font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --fm-font-display: 'Source Serif 4', Georgia, serif;
+  --fm-hero-ink: #183d32;
+  --fm-hero-accent: #46765f;
+  --fm-hero-paper: #f4f5ee;
+  --fm-hero-muted: #43594e;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea,
+optgroup,
+body p,
+body li,
+body td,
+body th,
+body label,
+body div,
+body span {
+  font-family: var(--fm-font-sans) !important;
+}
+
+body {
+  font-size: 16px !important;
+  font-style: normal !important;
+  line-height: 1.65 !important;
+  letter-spacing: 0 !important;
+}
+
+body h1,
+.fm-hero-title,
+.fm-display-title {
+  font-family: var(--fm-font-display) !important;
+}
+
+body h1 {
+  font-weight: 500;
+  font-style: normal;
+}
+
+/* Main menu — same display face as Impact Story heroes. */
+header,
+header a,
+header button,
+header span,
+nav.sticky,
+nav.sticky a,
+nav.sticky button,
+nav.sticky span,
+#mobile-menu,
+#mobile-menu a,
+#mobile-menu button,
+#mobile-menu span {
+  font-family: var(--fm-font-display) !important;
+}
+
+body p {
+  font-size: 1.08rem !important;
+  font-style: normal !important;
+  line-height: 1.72 !important;
+  letter-spacing: 0px !important;
+  word-spacing: 0px !important;
+}
+
+/* Impact Story ladder: subhead, story title, small heading, kicker, quote. */
+body h2,
+body h4,
+body h5,
+body h6,
+.fm-kicker,
+.section-kicker,
+.city-kicker,
+cite {
+  font-family: var(--fm-font-sans) !important;
+}
+
+body h2 {
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.2;
+}
+
+/* Display-scale section titles use the hero face.
+   Compact h2 subheads with no title size, including “Explore local impact”, stay DM Sans. */
+h2[class*="text-xl"],
+h2[class*="text-2xl"],
+h2[class*="text-3xl"],
+h2[class*="text-4xl"],
+h2[class*="text-5xl"],
+h2[class*="text-6xl"],
+.nx-display {
+  font-family: var(--fm-font-display) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+}
+
+body h3 {
+  font-family: var(--fm-font-display) !important;
+  font-weight: 500 !important;
+  font-style: normal !important;
+  letter-spacing: 0 !important;
+  line-height: 1.12;
+}
+
+footer h2,
+footer h3,
+footer h4,
+footer h5,
+footer h6 {
+  font-family: var(--fm-font-sans) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+}
+
+body h4,
+body h5,
+body h6 {
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+}
+
+.fm-kicker,
+.section-kicker,
+.city-kicker {
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.11em !important;
+  line-height: 1.2;
+}
+
+body blockquote p {
+  font-family: var(--fm-font-display) !important;
+  font-weight: 500 !important;
+  font-size: 1.16rem !important;
+  line-height: 1.45 !important;
+  letter-spacing: 0 !important;
+}
+
+cite {
+  font-size: 0.77rem !important;
+  font-weight: 600 !important;
+  font-style: normal !important;
+}
+
+body h1 *,
+body h3 * {
+  font-family: inherit !important;
+}
+
+.fm-hero-title,
+.fm-display-title {
+  font-family: var(--fm-font-display) !important;
+  font-weight: 500 !important;
+  font-style: normal !important;
+  letter-spacing: 0px !important;
+  word-spacing: 0px !important;
+}
+
+.fm-hero-title *,
+.fm-display-title * {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+}
+
+.fm-hero-title {
+  margin: 0 !important;
+  max-width: 39.625rem !important;
+  font-size: 3.75rem !important;
+  line-height: 1.04 !important;
+  color: var(--fm-hero-ink) !important;
+  text-align: left !important;
+}
+
+.fm-hero-title em,
+.fm-hero-title span {
+  color: var(--fm-hero-accent) !important;
+  font-style: italic !important;
+}
+
+@media (max-width: 760px) {
+  .fm-hero-title {
+    font-size: 3rem !important;
+  }
+}
+
 /* Hide ALL Google Website Translator UI — we drive translation from our globe menu. */
 
 /* Wrapper div Google inserts as first child of body */

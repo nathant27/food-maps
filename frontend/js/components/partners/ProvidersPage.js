@@ -1,4 +1,4 @@
-// Food Maps Providers page — platform greens (#10b981 / #059669 / #f0fdf4).
+// Do Good Food Maps Providers page — platform greens (#10b981 / #059669 / #f0fdf4).
 
 const PROVIDER_TYPE_TAGS = [
   "Food pantry",
@@ -206,7 +206,7 @@ const SCHOOL_ELIGIBILITY_NOTE =
 
 const PROVIDERS_COPY_DEFAULTS = {
   "hero-badge": "Providers",
-  "hero-title": "Find food nearby",
+  "hero-title": "Find food<br><em>nearby.</em>",
   "hero-subtitle":
     "Pantries, community closets, school sites, and meal programs — filter by type, then call or get directions.",
   "school-note": "<span class=\"font-semibold\">School sites:</span> Schools only serve their students and families.",
@@ -214,24 +214,24 @@ const PROVIDERS_COPY_DEFAULTS = {
 
 const ProvidersHero = React.memo(function ProvidersHero({ fields, search, setSearch, searchRef }) {
   return (
-    <section className="bg-gradient-to-br from-green-900 via-green-800 to-green-700 text-white border-b border-green-900">
+    <section className="bg-[var(--fm-hero-paper)] text-[var(--fm-hero-ink)] border-b border-[#dfe5dc]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
         <p
-          className="text-sm font-semibold uppercase tracking-wide text-green-200 mb-2 editable"
+          className="section-kicker uppercase text-[var(--fm-hero-muted)] mb-5 editable"
           data-editable="hero-badge"
           contentEditable={false}
           suppressContentEditableWarning
           dangerouslySetInnerHTML={{ __html: fields["hero-badge"] }}
         />
         <h1
-          className="text-3xl sm:text-4xl font-bold tracking-tight mb-2 editable"
+          className="fm-hero-title editable"
           data-editable="hero-title"
           contentEditable={false}
           suppressContentEditableWarning
           dangerouslySetInnerHTML={{ __html: fields["hero-title"] }}
         />
         <p
-          className="text-green-100 text-base sm:text-lg max-w-xl leading-relaxed editable"
+          className="mt-2 text-[var(--fm-hero-muted)] text-base sm:text-lg max-w-xl leading-relaxed editable"
           data-editable="hero-subtitle"
           contentEditable={false}
           suppressContentEditableWarning
@@ -299,11 +299,12 @@ function ProviderCard({ center }) {
   const socialApi = (typeof window !== 'undefined' && window.FoodMapsSocialMedia)
     ? window.FoodMapsSocialMedia
     : null;
-  const socialItems = socialApi
+  const socialItems = (socialApi
     ? socialApi.socialLinkItems(center)
     : (websiteHref
       ? [{ network: 'website', url: websiteHref, iconClass: 'fas fa-globe', label: 'Website' }]
-      : []);
+      : [])
+  ).filter((item) => item && item.network !== 'website');
 
   const hasDetails = Boolean(
     center.description ||
@@ -411,6 +412,16 @@ function ProviderCard({ center }) {
               Directions
             </a>
           )}
+          {websiteHref && (
+            <a
+              href={websiteHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center px-4 py-2.5 rounded-lg border-2 border-green-700 text-green-800 hover:bg-green-800 hover:text-white text-sm font-semibold transition-colors bg-white"
+            >
+              Website
+            </a>
+          )}
           {hasDetails && (
             <button
               type="button"
@@ -463,7 +474,7 @@ function ProviderCard({ center }) {
                 <p className="text-gray-800">{center.coverage_areas}</p>
               </div>
             )}
-            {websiteHref && socialItems.length === 0 && (
+            {websiteHref && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-green-800 mb-0.5">Website</p>
                 <a href={websiteHref} target="_blank" rel="noopener noreferrer" className="text-green-800 hover:underline break-all">
@@ -473,7 +484,7 @@ function ProviderCard({ center }) {
             )}
             {socialItems.length > 0 && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-green-800 mb-1.5">Links</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-green-800 mb-1.5">Social</p>
                 <div className="flex flex-wrap items-center gap-3">
                   {socialItems.map((item) => (
                     <a
@@ -481,11 +492,9 @@ function ProviderCard({ center }) {
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={item.label}
-                      title={item.label}
-                      className="text-green-800 hover:text-green-950 text-xl leading-none"
+                      className="text-green-800 hover:text-green-950 hover:underline text-sm font-semibold"
                     >
-                      <i className={item.iconClass} aria-hidden="true"></i>
+                      {item.label}
                     </a>
                   ))}
                 </div>

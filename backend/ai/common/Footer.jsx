@@ -41,7 +41,7 @@ function Footer({
                         {/* Social Links */}
                         <div className="flex space-x-3">
                             <a
-                                href="https://www.instagram.com/aglfoundation"
+                                href="https://www.instagram.com/dogoodfoodmaps/"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="w-10 h-10 rounded-full bg-[#2CABE3] hover:opacity-90 flex items-center justify-center transition-all duration-200"
@@ -50,7 +50,7 @@ function Footer({
                                 <i className="fab fa-instagram text-white text-lg" aria-hidden="true"></i>
                             </a>
                             <a
-                                href="https://www.facebook.com/allgoodlivingfoundation"
+                                href="https://www.facebook.com/profile.php?id=61594695751036"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="w-10 h-10 rounded-full bg-[#2CABE3] hover:opacity-90 flex items-center justify-center transition-all duration-200"
@@ -259,7 +259,7 @@ function Footer({
                 {/* Bottom Section */}
                 <div className="border-t border-gray-400 mt-10 sm:mt-12 pt-6 sm:pt-8">
                     <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-gray-600 text-center md:text-left">
-                        <p>© {new Date().getFullYear()} All Good Living Foundation. All rights reserved.</p>
+                        <p>© 2026 Do Good Food Maps. All rights reserved.</p>
                         <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
                             <a href="/privacy" className="hover:text-gray-900 transition-colors">Privacy Policy</a>
                             <a href="/terms" className="hover:text-gray-900 transition-colors">Terms of Service</a>

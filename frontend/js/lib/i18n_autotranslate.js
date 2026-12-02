@@ -441,7 +441,7 @@
     'Both': 'Ambos',
 
     // -------- Tutorial --------
-    'New to Food Maps?': '¿Nuevo en Food Maps?',
+    'New to Do Good Food Maps?': '¿Nuevo en Do Good Food Maps?',
 
     // -------- Auth / placeholders --------
     'Your email': 'Tu correo electrónico',
@@ -509,7 +509,7 @@
     'Invalid date': 'Fecha inválida',
 
     // === TutorialMode ===
-    'Welcome to Food Maps!': '¡Bienvenido a Food Maps!',
+    'Welcome to Do Good Food Maps!': '¡Bienvenido a Do Good Food Maps!',
     "Let's take a quick tour to help you get started. This tutorial will show you how to make the most of our platform.":
       'Hagamos un recorrido rápido para ayudarte a comenzar. Este tutorial te mostrará cómo aprovechar al máximo nuestra plataforma.',
     'Your Dashboard': 'Tu Panel',
@@ -576,8 +576,8 @@
     'You can restart the tutorial anytime from your profile menu!':
       '¡Puedes reiniciar el tutorial en cualquier momento desde tu menú de perfil!',
     'Tutorial Skipped': 'Tutorial Omitido',
-    "Great job! You're ready to use Food Maps. Explore and enjoy!":
-      '¡Buen trabajo! Estás listo para usar Food Maps. ¡Explora y disfruta!',
+    "Great job! You're ready to use Do Good Food Maps. Explore and enjoy!":
+      '¡Buen trabajo! Estás listo para usar Do Good Food Maps. ¡Explora y disfruta!',
     'Tutorial Complete!': '¡Tutorial Completado!',
     'Take a quick tour to learn how to use the app!':
       '¡Haz un recorrido rápido para aprender a usar la aplicación!',
@@ -1120,7 +1120,7 @@
     'Share Referral Code': 'Compartir Código de Referido',
     'Share your referral code with friends': 'Comparte tu código de referido con amigos',
     'They enter it when signing up': 'Lo ingresan cuando se registran',
-    'Help grow the Food Maps community': 'Ayuda a crecer la comunidad de Food Maps',
+    'Help grow the Do Good Food Maps community': 'Ayuda a crecer la comunidad de Do Good Food Maps',
     'Reduce food waste together!': '¡Reduce el desperdicio de comida juntos!',
 
     // === StoreOwnerDashboard ===
@@ -1204,7 +1204,7 @@
 
     // === FeedbackModal ===
     'Send Feedback': 'Enviar Comentarios',
-    'Help us improve Food Maps': 'Ayúdanos a mejorar Food Maps',
+    'Help us improve Do Good Food Maps': 'Ayúdanos a mejorar Do Good Food Maps',
     'What type of feedback is this?': '¿Qué tipo de comentario es este?',
     'Bug Report': 'Reporte de Error',
     "Report something that isn't working": 'Reporta algo que no funciona',
@@ -1380,7 +1380,7 @@
       'Solo alertas críticas de seguridad y recogidas urgentes',
 
     // === Landing / static HTML ===
-    'Food Maps - Share and Find Food': 'Food Maps - Comparte y Encuentra Comida',
+    'Do Good Food Maps - Share and Find Food': 'Do Good Food Maps - Comparte y Encuentra Comida',
     'A simple food sharing app for donors, volunteers, and families. Post food, find nearby options, and arrange pickup quickly.':
       'Una aplicación simple para compartir comida entre donantes, voluntarios y familias. Publica comida, encuentra opciones cercanas y organiza la recogida rápidamente.',
     'A simple way to connect food donors, volunteers, and families. Post food, find nearby options, and arrange pickup quickly.':

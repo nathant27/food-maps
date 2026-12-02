@@ -4,31 +4,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Food Maps - Share and Find Food</title>
+    <title>Do Good Food Maps - Share and Find Food</title>
     <meta name="description"
         content="A simple way to connect food donors, volunteers, and families. Post food, find nearby options, and arrange pickup quickly.">
     <meta name="keywords"
         content="food distribution, AI routing, automated dispatch, food rescue, smart logistics, community support">
-    <meta property="og:title" content="Food Maps - Share and Find Food">
+    <meta property="og:title" content="Do Good Food Maps - Share and Find Food">
     <meta property="og:description"
         content="A simple way to connect food donors, volunteers, and families. Post food, find nearby options, and arrange pickup quickly.">
-    <meta name="twitter:title" content="Food Maps - Share and Find Food">
+    <meta name="twitter:title" content="Do Good Food Maps - Share and Find Food">
     <meta name="twitter:description"
         content="A simple way to connect food donors, volunteers, and families. Post food, find nearby options, and arrange pickup quickly.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
 
     <script crossorigin
-        src="https://resource.trickle.so/vendor_lib/unpkg/react@18/umd/react.production.min.js"></script>
+        src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
     <script crossorigin
-        src="https://resource.trickle.so/vendor_lib/unpkg/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://resource.trickle.so/vendor_lib/unpkg/@babel/standalone/babel.min.js"></script>
+        src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.10/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://resource.trickle.so/vendor_lib/unpkg/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" crossorigin="anonymous">
-    <link href="assets/nouri/nouri-ai.css?v=20260915-toast-icons" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/i18n_platform.css?v=20260812d">
+    <link href="assets/nouri/nouri-ai.css?v=20261019-prod-hardening" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/i18n_platform.css?v=20261002-display-scale">
     <script src="js/lib/i18n_platform.js?v=20260812d"></script>
 
     <style type="text/tailwindcss">
@@ -47,7 +47,7 @@
 
     @layer base {
         body {
-            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: var(--fm-font-sans);
             line-height: 1.65;
             letter-spacing: 0.01em;
         }
@@ -129,15 +129,25 @@
     }
 
     /* Slideshow Styles */
+    #landing-hero {
+        touch-action: pan-y;
+    }
+
     .slide {
-        display: none;
         position: absolute;
         inset: 0;
-        animation: slideIn 0.8s ease-in-out;
+        opacity: 0;
+        z-index: 0;
+        /* The outgoing slide waits until the incoming one has faded in on
+           top, so nothing behind the slideshow shows through mid-fade. */
+        transition: opacity 0s linear 0.7s;
+        pointer-events: none;
     }
 
     .slide.active {
-        display: block;
+        opacity: 1;
+        z-index: 1;
+        transition: opacity 0.7s ease;
     }
 
     .slide img {
@@ -146,29 +156,65 @@
         object-fit: cover;
     }
 
-    @keyframes slideIn {
-        from {
-            opacity: 0;
-        }
-        to {
-            opacity: 1;
-        }
-    }
-
     .slide-indicator {
         width: 12px;
         height: 12px;
         border-radius: 50%;
-        background-color: rgba(255, 255, 255, 0.5);
+        background-color: rgba(24, 61, 50, 0.42);
         cursor: pointer;
         transition: all 0.3s;
     }
 
     .slide-indicator.active {
-        background-color: white;
+        background-color: #183d32;
         width: 32px;
         border-radius: 6px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .landing-hero-copy {
+        max-width: 54rem;
+        margin-inline: auto;
+        padding: 1.25rem 1.75rem 1.5rem;
+        background: rgba(244, 245, 238, 0.55);
+        border-radius: 1.25rem;
+        backdrop-filter: blur(8px);
+    }
+
+    .landing-hero-copy .fm-hero-title {
+        max-width: 100% !important;
+        font-size: 4.5rem !important;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2em;
+        text-align: center !important;
+        margin-inline: auto !important;
+    }
+
+    .landing-hero-copy .fm-hero-title .landing-hero-title__first {
+        max-width: 100%;
+        color: var(--fm-hero-ink) !important;
+        font-style: normal !important;
+    }
+
+    @media (max-width: 1023px) {
+        .landing-hero-copy .fm-hero-title {
+            font-size: 3.75rem !important;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .landing-hero-copy .fm-hero-title {
+            font-size: 3rem !important;
+        }
+    }
+
+    @media (max-width: 640px) {
+        #prev-slide,
+        #next-slide {
+            top: 5%;
+        }
     }
 
     /* Sticky nav is h-24 / z-50. Keep the chatbot fully below it instead of
@@ -315,7 +361,7 @@
             <div class="flex justify-between items-center h-24">
                 <div class="flex items-center">
                     <img src="/assets/logos/foodmaps-logo.png"
-                        alt="Food Maps"
+                        alt="Do Good Food Maps"
                         class="w-20 h-20 rounded-full object-cover hover:scale-105 transition-transform">
                 </div>
 
@@ -334,6 +380,10 @@
 
                     <div data-language-picker></div>
 
+                    <button onclick="window.location.href='donate.html'"
+                        class="bg-orange-500 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-orange-600 transform hover:scale-105 transition-all shadow-lg whitespace-nowrap">
+                        Donate
+                    </button>
                     <button onclick="window.location.href='index.html'"
                         class="bg-green-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-green-700 transform hover:scale-105 transition-all shadow-lg whitespace-nowrap">
                         Get Started
@@ -365,6 +415,10 @@
 
                     <div data-language-picker="mobile" class="px-2"></div>
 
+                    <button onclick="window.location.href='donate.html'"
+                        class="bg-orange-500 text-white px-6 py-3 rounded-xl font-semibold hover:bg-orange-600 transform hover:scale-105 transition-all shadow-lg mx-2 mt-2">
+                        Donate
+                    </button>
                     <button onclick="window.location.href='index.html'"
                         class="bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700 transform hover:scale-105 transition-all shadow-lg mx-2 mt-2">
                         Get Started
@@ -441,61 +495,48 @@
     </div>
 
     <!-- Hero Section -->
-    <section class="relative min-h-screen overflow-hidden">
+    <section id="landing-hero" class="relative min-h-screen overflow-hidden">
         <!-- Slideshow Background -->
         <div id="slideshow-container" class="absolute inset-0">
             <!-- Slides will be dynamically inserted here -->
         </div>
 
-        <!-- Dark Overlay for readability -->
-        <div class="absolute inset-0 bg-black/40"></div>
-
         <!-- Slideshow Controls -->
         <button id="prev-slide"
-            class="absolute left-4 top-1/2 -translate-y-1/2 bg-white/25 hover:bg-white/40 text-white p-3 rounded-full transition-all z-10">
+            class="absolute left-4 top-1/3 -translate-y-1/2 bg-[#183d32]/75 hover:bg-[#183d32] text-white p-3 rounded-full transition-all z-30">
             <div class="icon-chevron-left text-2xl"></div>
         </button>
         <button id="next-slide"
-            class="absolute right-4 top-1/2 -translate-y-1/2 bg-white/25 hover:bg-white/40 text-white p-3 rounded-full transition-all z-10">
+            class="absolute right-4 top-1/3 -translate-y-1/2 bg-[#183d32]/75 hover:bg-[#183d32] text-white p-3 rounded-full transition-all z-30">
             <div class="icon-chevron-right text-2xl"></div>
         </button>
 
         <!-- Slide Indicators -->
-        <div id="slide-indicators" class="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2 z-10">
+        <div id="slide-indicators" class="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2 z-30">
             <!-- Indicators will be dynamically inserted here -->
         </div>
 
-        <!-- Floating Food Icons -->
-        <div class="absolute inset-0 pointer-events-none overflow-hidden">
-            <div class="floating absolute top-20 left-10 w-16 h-16 rounded-full bg-emerald-200/20"></div>
-            <div class="floating-delayed absolute top-40 right-20 w-14 h-14 rounded-full bg-green-200/20"></div>
-            <div class="floating absolute bottom-40 left-20 w-12 h-12 rounded-full bg-teal-200/20"></div>
-            <div class="floating-delayed absolute top-60 left-1/3 w-20 h-20 rounded-full bg-lime-200/15"></div>
-            <div class="floating absolute bottom-60 right-10 w-14 h-14 rounded-full bg-cyan-200/20"></div>
-            <div class="floating-delayed absolute top-1/3 right-1/3 w-12 h-12 rounded-full bg-emerald-100/20"></div>
-        </div>
-
         <!-- Main Content -->
-        <div class="relative z-10 flex items-center justify-center min-h-screen px-4">
-            <div class="max-w-6xl mx-auto text-center">
+        <div class="relative z-10 flex items-center justify-center min-h-screen">
+            <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
                 <!-- Logo as Main Hero Element -->
                 <div class="slide-in-up mb-12">
                     <div class="flex justify-center mb-8">
                         <img src="/assets/logos/foodmaps-logo.png"
-                            alt="Food Maps" class="w-40 h-40 md:w-56 md:h-56 rounded-full object-cover" />
+                            alt="Do Good Food Maps" class="w-40 h-40 md:w-56 md:h-56 rounded-full object-cover" />
                     </div>
                 </div>
 
                 <!-- Main Headline -->
-                <div class="fade-in-delayed-1 mb-8">
-                    <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight editable" data-editable="hero-title" contenteditable="false">
-                        Connecting Communities<br>
-                        <span class="text-orange-200">
+                <div class="landing-hero-copy fade-in-delayed-1 mb-8">
+                    <h1 class="fm-hero-title editable" data-editable="hero-title" contenteditable="false">
+                        <span class="landing-hero-title__first">Connecting Communities</span>
+                        <em>
                             Through Food
-                        </span>
+                        </em>
                     </h1>
-                    <p class="text-xl md:text-2xl text-emerald-100 mb-10 max-w-4xl mx-auto leading-relaxed editable" data-editable="hero-subtitle" contenteditable="false">
-                        Food Maps helps people share extra food and help neighbors. Post food in about a minute,
+                    <p class="mt-6 text-xl md:text-2xl text-[#43594e] mb-10 max-w-4xl mx-auto leading-relaxed editable" data-editable="hero-subtitle" contenteditable="false">
+                        Do Good Food Maps helps people share extra food and help neighbors. Post food in about a minute,
                         match nearby, and set pickup fast.
                     </p>
                 </div>
@@ -521,7 +562,7 @@
     <section id="how-it-works" class="py-20 bg-white scroll-mt-32">
         <div class="max-w-7xl mx-auto px-4">
             <div class="text-center mb-16">
-                <h2 class="text-4xl font-bold text-gray-900 mb-4 editable" data-editable="how-title" contenteditable="false">How Food Maps Works</h2>
+                <h2 class="fm-display-title text-4xl font-bold text-gray-900 mb-4 editable" data-editable="how-title" contenteditable="false">How Do Good Food Maps Works</h2>
                 <p class="text-xl text-gray-600 editable" data-editable="how-subtitle" contenteditable="false">Food sharing in three clear steps</p>
             </div>
 
@@ -564,12 +605,16 @@
                     class="inline-flex items-center bg-emerald-500/20 text-emerald-300 px-6 py-2 rounded-full font-semibold mb-6 border border-emerald-500/30 editable" data-editable="impact-badge" contenteditable="false">
                     Results So Far
                 </div>
-                <h2 class="text-5xl md:text-6xl font-bold mb-6 text-white editable" data-editable="impact-title" contenteditable="false">
+                <h2 class="fm-display-title text-5xl md:text-6xl font-bold mb-6 text-white editable" data-editable="impact-title" contenteditable="false">
                     What We Have Done Together
                 </h2>
-                <p class="text-xl md:text-2xl text-gray-300 mb-12 max-w-4xl mx-auto leading-relaxed editable" data-editable="impact-subtitle" contenteditable="false">
+                <p class="text-xl md:text-2xl text-gray-300 mb-6 max-w-4xl mx-auto leading-relaxed editable" data-editable="impact-subtitle" contenteditable="false">
                     A focused view of impact and live product access.
                 </p>
+                <a href="communities.html" class="inline-flex items-center gap-2 mb-12 text-emerald-200 font-semibold hover:text-white transition-colors">
+                    See active communities
+                    <span class="icon-arrow-right" aria-hidden="true"></span>
+                </a>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -593,18 +638,22 @@
                     class="bg-white/10 rounded-3xl p-8 border border-white/10 text-left">
                     <div class="text-xs mb-4 uppercase tracking-[0.2em] text-emerald-300 font-semibold editable" data-editable="impact-card3-label" contenteditable="false">See For Yourself</div>
                     <h3 class="text-2xl font-bold mb-4 text-white editable" data-editable="impact-card3-title" contenteditable="false">Open The Product</h3>
-                    <p class="text-gray-300 leading-relaxed mb-6 editable" data-editable="impact-card3-desc" contenteditable="false">These links open working parts of Food Maps so people can test the real app.</p>
+                    <p class="text-gray-300 leading-relaxed mb-6 editable" data-editable="impact-card3-desc" contenteditable="false">These links open working parts of Do Good Food Maps so people can test the real app.</p>
                     <div class="space-y-3">
                         <a href="index.html" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
                             <span class="font-medium text-emerald-100">Main map and listings</span>
                             <span class="text-emerald-300">Open</span>
                         </a>
                         <a href="index.html?tutorial=1" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
-                            <span class="font-medium text-emerald-100">How to use Food Maps</span>
+                            <span class="font-medium text-emerald-100">How to use Do Good Food Maps</span>
                             <span class="text-emerald-300">Open</span>
                         </a>
                         <a href="impactStory.html" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
                             <span class="font-medium text-emerald-100">Program stories page</span>
+                            <span class="text-emerald-300">Open</span>
+                        </a>
+                        <a href="communities.html" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
+                            <span class="font-medium text-emerald-100">Active communities</span>
                             <span class="text-emerald-300">Open</span>
                         </a>
                     </div>
@@ -618,6 +667,10 @@
                     <p class="text-gray-300 text-lg leading-relaxed max-w-3xl mx-auto editable" data-editable="impact-ripple-desc" contenteditable="false">
                         Each food post helps someone nearby and keeps good food out of the trash.
                     </p>
+                    <a href="communities.html" class="inline-flex items-center gap-2 mt-6 text-emerald-200 font-semibold hover:text-white transition-colors">
+                        Meet the active communities
+                        <span class="icon-arrow-right" aria-hidden="true"></span>
+                    </a>
                 </div>
             </div>
         </div>
@@ -634,18 +687,18 @@
 
         <div class="max-w-5xl mx-auto px-4 relative z-10">
             <div class="mb-12">
-                <h2 class="text-5xl md:text-6xl font-bold mb-6 leading-tight editable" data-editable="cta-title" contenteditable="false">
+                <h2 class="fm-display-title text-5xl md:text-6xl font-bold mb-6 leading-tight editable" data-editable="cta-title" contenteditable="false">
                     Ready to Help<br>
                     <span class="text-orange-100">Your
                         Community?</span>
                 </h2>
                 <p class="text-xl md:text-2xl text-emerald-100 mb-8 max-w-3xl mx-auto leading-relaxed editable" data-editable="cta-subtitle" contenteditable="false">
-                    Join local donors, volunteers, and families using Food Maps every day.
+                    Join local donors, volunteers, and families using Do Good Food Maps every day.
                 </p>
             </div>
 
             <div class="flex flex-col sm:flex-row gap-6 justify-center mb-12">
-                <button onclick="window.location.href='https://allgoodlivingfoundation.org/volunteer-form'"
+                <button onclick="window.location.href='volunteer.html'"
                     class="group bg-white text-emerald-600 px-10 py-5 rounded-2xl font-bold text-lg hover:bg-emerald-50 transition-all transform hover:scale-105 shadow-2xl">
                     <div class="flex items-center justify-center">
                         <div class="icon-users text-xl mr-3 group-hover:scale-110 transition-transform"></div>
@@ -687,7 +740,7 @@
                         <div class="inline-flex items-center bg-white/15 text-emerald-100 px-4 py-2 rounded-full text-xs font-semibold uppercase tracking-[0.2em] mb-4 editable" data-editable="ai-badge" contenteditable="false">
                             AI Features Coming Soon
                         </div>
-                        <h3 class="text-3xl md:text-4xl font-bold mb-3 editable" data-editable="ai-title" contenteditable="false">Smarter Discovery Is On The Way</h3>
+                        <h3 class="fm-display-title text-3xl md:text-4xl font-bold mb-3 editable" data-editable="ai-title" contenteditable="false">Smarter Discovery Is On The Way</h3>
                         <p class="text-emerald-100 text-lg max-w-3xl editable" data-editable="ai-subtitle" contenteditable="false">
                             We are preparing AI tools to make finding and sharing food faster and easier for everyone.
                         </p>
@@ -707,8 +760,8 @@
             <div class="rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-orange-50 border border-emerald-100 shadow-xl p-8 md:p-12">
                 <div class="text-center mb-8">
                     <p class="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-700 mb-3 editable" data-editable="newsletter-eyebrow" contenteditable="false">Stay in the loop</p>
-                    <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4 editable" data-editable="newsletter-title" contenteditable="false">
-                        Get Food Maps updates
+                    <h2 class="fm-display-title text-3xl md:text-4xl font-bold text-gray-900 mb-4 editable" data-editable="newsletter-title" contenteditable="false">
+                        Get Do Good Food Maps updates
                     </h2>
                     <p class="text-lg text-gray-600 max-w-2xl mx-auto editable" data-editable="newsletter-description" contenteditable="false">
                         Occasional notes on new providers, community programs, and ways to help — no spam.
@@ -738,7 +791,7 @@
                     <label class="flex items-start gap-2 text-sm text-gray-600 mb-4">
                         <input type="checkbox" name="consent" required
                             class="mt-1 w-4 h-4 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500">
-                        <span>I agree to receive email updates from Food Maps. Unsubscribe anytime.</span>
+                        <span>I agree to receive email updates from Do Good Food Maps. Unsubscribe anytime.</span>
                     </label>
 
                     <div id="newsletterSuccess" data-newsletter-success
@@ -876,7 +929,7 @@
     <!-- Anonymous AI chatbot (landing only) -->
     <script>window.FOODMAPS_AI_ANONYMOUS = true;</script>
     <div id="nouri-ai-root" aria-hidden="false"></div>
-    <script type="module" src="assets/nouri/nouri-ai.js?v=20260915-chat-photos"></script>
+    <script type="module" src="assets/nouri/nouri-ai.js?v=20261019-voice-prod"></script>
 
     <!-- Footer -->
     <footer class="bg-gray-900 text-gray-300 py-16 relative overflow-hidden">
@@ -900,17 +953,16 @@
                         The goal is simple: provide practical help when families need it.
                     </p>
                     <div class="flex space-x-4 mb-6">
-                        <a href="https://www.instagram.com/aglfoundation/" target="_blank"
+                        <a href="https://www.instagram.com/dogoodfoodmaps/" target="_blank" rel="noopener noreferrer" aria-label="Follow Do Good Food Maps on Instagram"
                             class="w-10 h-10 bg-emerald-600/20 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors">
                             <div class="icon-instagram text-emerald-400 hover:text-white"></div>
                         </a>
-                        <a href="https://www.facebook.com/aglfoundation" target="_blank"
+                        <a href="https://www.facebook.com/profile.php?id=61594695751036" target="_blank" rel="noopener noreferrer" aria-label="Follow Do Good Food Maps on Facebook"
                             class="w-10 h-10 bg-emerald-600/20 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors">
                             <div class="icon-facebook text-emerald-400 hover:text-white"></div>
                         </a>
                     </div>
-                    <a href="https://allgoodlivingfoundation.org/donate"
-                        target="_blank" rel="noopener noreferrer"
+                    <a href="donate.html"
                         class="inline-flex items-center justify-center bg-orange-500 text-white px-6 py-3 rounded-xl font-semibold hover:bg-orange-600 transform hover:scale-105 transition-all shadow-lg">
                         Donate
                     </a>
@@ -931,7 +983,7 @@
                                 Share Food
                             </a></li>
 
-                        <li><a href="https://allgoodlivingfoundation.org/volunteer-form"
+                        <li><a href="volunteer.html"
                                 class="hover:text-emerald-400 transition-colors flex items-center group">
                                 <div class="icon-users mr-2 group-hover:scale-110 transition-transform"></div>
                                 Volunteer
@@ -989,7 +1041,7 @@
             <div class="border-t border-gray-800 pt-8">
                 <div class="flex flex-col md:flex-row justify-between items-center">
                     <p class="text-gray-400 mb-4 md:mb-0">
-                        &copy; 2025 Food Maps. All rights reserved. Built to help communities share food.
+                        &copy; 2026 Do Good Food Maps. All rights reserved. Built to help communities share food.
                     </p>
                     <div class="flex space-x-6 text-sm">
                         <a href="https://dogoods.store/" target="_blank" rel="noopener noreferrer"
@@ -1059,16 +1111,66 @@
         }
 
         // Load slideshow photos
-        function loadSlideshowPhotos() {
+        function parseSlideshowPhotos(value) {
             try {
-                const saved = localStorage.getItem('slideshowPhotos');
-                slideshowPhotos = saved ? JSON.parse(saved) : [...defaultPhotos];
-                renderSlideshow();
+                const photos = typeof value === 'string' ? JSON.parse(value) : value;
+                if (!Array.isArray(photos)) return null;
+                return photos
+                    .filter(photo => photo && typeof photo.url === 'string' && photo.url.trim())
+                    .map(photo => ({
+                        url: photo.url.trim(),
+                        caption: typeof photo.caption === 'string' ? photo.caption : ''
+                    }));
             } catch (error) {
-                console.error('Load slideshow error:', error);
-                slideshowPhotos = [...defaultPhotos];
-                renderSlideshow();
+                return null;
             }
+        }
+
+        function sameSlideshowPhotos(a, b) {
+            return JSON.stringify(a) === JSON.stringify(b);
+        }
+
+        function showSlideshowPhotos(photos) {
+            if (sameSlideshowPhotos(photos, slideshowPhotos)) return;
+            slideshowPhotos = photos;
+            if (currentSlide >= slideshowPhotos.length) currentSlide = 0;
+            renderSlideshow();
+        }
+
+        // Shared server content wins. The localStorage copy of the last shared
+        // photos renders first so the hero never flashes the built-in defaults;
+        // the defaults only show when nothing else is available.
+        async function loadSlideshowPhotos() {
+            let cachedPhotos = null;
+            try {
+                cachedPhotos = parseSlideshowPhotos(localStorage.getItem('slideshowPhotos'));
+            } catch (error) {
+                console.warn('Local slideshow cache unavailable:', error);
+            }
+            if (cachedPhotos?.length) showSlideshowPhotos(cachedPhotos);
+
+            try {
+                const response = await fetch('/api/pages/landing/content', {
+                    headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) throw new Error(`Load failed (${response.status})`);
+
+                const data = await response.json();
+                const sharedPhotos = parseSlideshowPhotos(data.content?.slideshowPhotos);
+                // No saved slideshow (or an empty one) means the defaults.
+                const photos = sharedPhotos?.length ? sharedPhotos : [...defaultPhotos];
+                try {
+                    localStorage.setItem('slideshowPhotos', JSON.stringify(photos));
+                } catch (error) {
+                    // Caching is best-effort.
+                }
+                showSlideshowPhotos(photos);
+                return;
+            } catch (error) {
+                console.warn('Shared slideshow load failed; using local fallback:', error);
+            }
+
+            if (!slideshowPhotos.length) showSlideshowPhotos([...defaultPhotos]);
         }
 
         // Render slideshow
@@ -1086,39 +1188,71 @@
             slideshowPhotos.forEach((photo, index) => {
                 const slide = document.createElement('div');
                 slide.className = `slide ${index === currentSlide ? 'active' : ''}`;
-                slide.innerHTML = `
-                    <img src="${photo.url}" alt="${photo.caption || 'Background image'}" loading="lazy">
-                `;
+                const img = document.createElement('img');
+                img.src = photo.url;
+                img.alt = photo.caption || 'Background image';
+                img.decoding = 'async';
+                img.loading = 'eager';
+                slide.appendChild(img);
                 container.appendChild(slide);
 
                 // Create indicator
                 const indicator = document.createElement('div');
                 indicator.className = `slide-indicator ${index === currentSlide ? 'active' : ''}`;
-                indicator.onclick = () => goToSlide(index);
+                indicator.onclick = () => {
+                    goToSlide(index);
+                    restartSlideshow();
+                };
                 indicators.appendChild(indicator);
             });
         }
 
-        // Navigate slides
+        function syncSlideState() {
+            const container = document.getElementById('slideshow-container');
+            const indicators = document.getElementById('slide-indicators');
+            if (!container || !indicators) return;
+            const slides = container.querySelectorAll('.slide');
+            if (slides.length !== slideshowPhotos.length) {
+                renderSlideshow();
+                return;
+            }
+            slides.forEach((slide, index) => {
+                slide.classList.toggle('active', index === currentSlide);
+            });
+            indicators.querySelectorAll('.slide-indicator').forEach((indicator, index) => {
+                indicator.classList.toggle('active', index === currentSlide);
+            });
+        }
+
+        // Navigate slides without rebuilding the photos, so the next image
+        // is already loaded and can crossfade instead of flashing blank.
         function nextSlide() {
+            if (slideshowPhotos.length < 2) return;
             currentSlide = (currentSlide + 1) % slideshowPhotos.length;
-            renderSlideshow();
+            syncSlideState();
         }
 
         function prevSlide() {
+            if (slideshowPhotos.length < 2) return;
             currentSlide = (currentSlide - 1 + slideshowPhotos.length) % slideshowPhotos.length;
-            renderSlideshow();
+            syncSlideState();
         }
 
         function goToSlide(index) {
+            if (!slideshowPhotos.length) return;
             currentSlide = index;
-            renderSlideshow();
+            syncSlideState();
         }
 
         // Auto-advance slideshow
         function startSlideshow() {
             stopSlideshow();
+            if (slideshowPhotos.length < 2) return;
             slideInterval = setInterval(nextSlide, 5000); // Change slide every 5 seconds
+        }
+
+        function restartSlideshow() {
+            startSlideshow();
         }
 
         function stopSlideshow() {
@@ -1230,16 +1364,63 @@
         }
 
         // Save slideshow changes
-        function saveSlideshowChanges() {
+        async function saveSlideshowChanges() {
+            if (!slideshowPhotos.length) {
+                alert('Add at least one photo before saving.');
+                return;
+            }
+
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                alert('Please sign in as an admin to save slideshow changes.');
+                return;
+            }
+
+            const saveButton = document.getElementById('save-slideshow-changes');
+            const originalLabel = saveButton ? saveButton.textContent : '';
+            if (saveButton) {
+                saveButton.disabled = true;
+                saveButton.textContent = 'Saving...';
+            }
+
             try {
-                localStorage.setItem('slideshowPhotos', JSON.stringify(slideshowPhotos));
+                const response = await fetch('/api/pages/landing/content', {
+                    method: 'PUT',
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json'
+                    },
+                    body: JSON.stringify({
+                        content: { slideshowPhotos: JSON.stringify(slideshowPhotos) }
+                    })
+                });
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({}));
+                    throw new Error(error.detail || `Save failed (${response.status})`);
+                }
+
+                const data = await response.json();
+                const savedPhotos = parseSlideshowPhotos(data.content?.slideshowPhotos);
+                if (savedPhotos === null) throw new Error('The server returned invalid slideshow data.');
+
+                slideshowPhotos = savedPhotos;
+                localStorage.setItem('slideshowPhotos', JSON.stringify(savedPhotos));
                 currentSlide = 0;
                 renderSlideshow();
                 closeSlideshowModal();
-                alert('Slideshow updated successfully!');
+                window.dispatchEvent(new CustomEvent('foodmaps:pagecontent-saved', {
+                    detail: { pageId: 'landing', content: data.content }
+                }));
+                alert('Slideshow updated for everyone.');
             } catch (error) {
                 console.error('Save slideshow error:', error);
-                alert('Failed to save slideshow changes');
+                alert(`Failed to save slideshow changes: ${error.message}`);
+            } finally {
+                if (saveButton) {
+                    saveButton.disabled = false;
+                    saveButton.textContent = originalLabel;
+                }
             }
         }
 
@@ -1249,8 +1430,7 @@
             checkSlideshowAdminAccess();
 
             // Load and render slideshow
-            loadSlideshowPhotos();
-            startSlideshow();
+            loadSlideshowPhotos().finally(startSlideshow);
 
             // Event listeners
             const prevBtn = document.getElementById('prev-slide');
@@ -1261,8 +1441,14 @@
             const saveBtn = document.getElementById('save-slideshow-changes');
             const addPhotoBtn = document.getElementById('add-photo-btn');
 
-            if (prevBtn) prevBtn.onclick = prevSlide;
-            if (nextBtn) nextBtn.onclick = nextSlide;
+            if (prevBtn) prevBtn.onclick = () => {
+                prevSlide();
+                restartSlideshow();
+            };
+            if (nextBtn) nextBtn.onclick = () => {
+                nextSlide();
+                restartSlideshow();
+            };
             if (adminBtn) adminBtn.onclick = openSlideshowModal;
             if (closeModalBtn) closeModalBtn.onclick = closeSlideshowModal;
             if (cancelBtn) cancelBtn.onclick = closeSlideshowModal;
@@ -1278,9 +1464,52 @@
 
             // Keyboard navigation
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'ArrowLeft') prevSlide();
-                if (e.key === 'ArrowRight') nextSlide();
+                if (e.key === 'ArrowLeft') {
+                    prevSlide();
+                    restartSlideshow();
+                }
+                if (e.key === 'ArrowRight') {
+                    nextSlide();
+                    restartSlideshow();
+                }
             });
+
+            // Horizontal swipe on the hero. The title layer covers the photos,
+            // so the gesture has to be heard on the section, not the image.
+            const hero = document.getElementById('landing-hero');
+            if (hero) {
+                let swipeStartX = null;
+                let swipeStartY = null;
+
+                hero.addEventListener('touchstart', function (e) {
+                    if (e.target.closest('button, a, input, textarea, select, [data-language-picker]')) {
+                        swipeStartX = null;
+                        swipeStartY = null;
+                        return;
+                    }
+                    const touch = e.changedTouches[0];
+                    swipeStartX = touch.clientX;
+                    swipeStartY = touch.clientY;
+                }, { passive: true });
+
+                hero.addEventListener('touchend', function (e) {
+                    if (swipeStartX === null || swipeStartY === null) return;
+                    const touch = e.changedTouches[0];
+                    const dx = touch.clientX - swipeStartX;
+                    const dy = touch.clientY - swipeStartY;
+                    swipeStartX = null;
+                    swipeStartY = null;
+                    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+                    if (dx < 0) nextSlide();
+                    else prevSlide();
+                    restartSlideshow();
+                }, { passive: true });
+
+                hero.addEventListener('touchcancel', function () {
+                    swipeStartX = null;
+                    swipeStartY = null;
+                }, { passive: true });
+            }
         });
     </script>
     <script src="js/lib/newsletterSignup.js?v=20260814-newsletter"></script>

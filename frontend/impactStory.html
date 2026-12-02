@@ -4,20 +4,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Impact Story - Food Maps</title>
+  <title>Impact Story - Do Good Food Maps</title>
   <meta name="description"
     content="See how local food sharing works and read stories from donors, volunteers, and partner groups.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://resource.trickle.so/vendor_lib/unpkg/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/i18n_platform.css?v=20260812d">
+  <link href="https://cdn.jsdelivr.net/npm/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/i18n_platform.css?v=20261002-display-scale">
   <script src="js/lib/i18n_platform.js?v=20260812d"></script>
 
   <style>
     body {
-      font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: var(--fm-font-sans);
       line-height: 1.65;
       letter-spacing: 0.01em;
     }
@@ -34,111 +34,6 @@
 
     p {
       line-height: 1.72;
-    }
-
-    .gradient-bg {
-      background: linear-gradient(135deg, #10b981 0%, #34d399 50%, #059669 100%);
-    }
-
-    .hero-pattern {
-      background-image:
-        radial-gradient(circle at 25% 25%, rgba(16, 185, 129, 0.1) 0%, transparent 50%),
-        radial-gradient(circle at 75% 75%, rgba(5, 150, 105, 0.1) 0%, transparent 50%);
-    }
-
-    .stat-card {
-      transition: transform 0.3s ease;
-    }
-
-    .stat-card:hover {
-      transform: translateY(-5px);
-    }
-
-    @keyframes fadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .fade-in {
-      animation: fadeIn 0.8s ease-out forwards;
-    }
-
-    .timeline-item {
-      opacity: 0;
-      animation: fadeIn 0.8s ease-out forwards;
-    }
-
-    .timeline-item:nth-child(1) {
-      animation-delay: 0.1s;
-    }
-
-    .timeline-item:nth-child(2) {
-      animation-delay: 0.2s;
-    }
-
-    .timeline-item:nth-child(3) {
-      animation-delay: 0.3s;
-    }
-
-    .timeline-item:nth-child(4) {
-      animation-delay: 0.4s;
-    }
-
-    .timeline-item:nth-child(5) {
-      animation-delay: 0.5s;
-    }
-
-    .timeline-item:nth-child(6) {
-      animation-delay: 0.6s;
-    }
-
-    .modal {
-      display: none;
-      position: fixed;
-      z-index: 100;
-      left: 0;
-      top: 0;
-      width: 100%;
-      height: 100%;
-      overflow: auto;
-      background-color: rgba(0, 0, 0, 0.7);
-      animation: fadeIn 0.3s ease-out;
-    }
-
-    .modal.show {
-      display: block;
-    }
-
-    .modal-content {
-      background-color: #fefefe;
-      margin: 5% auto;
-      padding: 0;
-      border-radius: 1rem;
-      width: 90%;
-      max-width: 1200px;
-      max-height: 80vh;
-      overflow-y: auto;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-    }
-
-    .close-modal {
-      color: #aaa;
-      float: right;
-      font-size: 28px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    .close-modal:hover,
-    .close-modal:focus {
-      color: #000;
     }
 
     .admin-edit-btn {
@@ -182,11 +77,127 @@
     .edit-toolbar {
       display: none !important;
     }
+
+    body { font-family: var(--fm-font-sans); letter-spacing: 0; }
+    h1, h2, h3, h4, h5, h6 { letter-spacing: 0; }
+
+    .city-impact {
+      --city-ink: #183d32;
+      --city-muted: #5a6a62;
+      --city-paper: #f4f5ee;
+      --city-line: #dfe5dc;
+      --city-coral: #db684b;
+      color: var(--city-ink);
+    }
+    .section-kicker, .city-neighborhoods > span { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.11em; }
+    .story-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--city-coral, #db684b); }
+    .city-story h3 { margin: 0; font-family: var(--fm-font-display); font-weight: 500; letter-spacing: 0; }
+    .sample-note { display: inline-flex; align-items: center; gap: 0.5rem; color: #77522d; font-size: 0.78rem; font-weight: 700; }
+    .sample-note .icon-info { color: #b05d36; font-size: 1rem; }
+    .city-explorer { padding: 3rem 0 4.5rem; background: #fff; }
+    .city-selector-heading { display: flex; justify-content: space-between; align-items: end; gap: 1.5rem; }
+    .section-kicker { margin: 0 0 0.5rem; color: #658071; }
+    .city-selector-heading .section-kicker { display: flex; align-items: center; gap: 0.65rem; color: #4d6a5d; }
+    .city-selector-heading h1 { margin: 0; font-family: var(--fm-font-display); font-size: 2.6rem; font-weight: 500; line-height: 1.1; letter-spacing: 0; }
+    .city-selector-heading .sample-note { padding-bottom: 0.3rem; }
+    .city-story .section-kicker .icon-map-pin, .photo-label .icon-map-pin { color: var(--city-coral); }
+    .city-story .section-kicker .icon-map-pin { font-size: 0.95rem; }
+    .city-tabs { display: flex; gap: 0.35rem; margin: 1.5rem 0 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--city-line); scrollbar-width: thin; }
+    .city-tab { flex: 0 0 auto; padding: 0.8rem 1.1rem 0.9rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #66766e; font: inherit; font-weight: 700; cursor: pointer; }
+    .city-tab:hover, .city-tab:focus-visible, .city-tab.is-active { color: var(--city-ink); }
+    .city-tab:focus-visible, .city-next-step a:focus-visible { outline: 3px solid #dc886f; outline-offset: 3px; }
+    .city-tab.is-active { border-bottom-color: var(--city-coral); }
+    .city-panel { display: grid; gap: 3.25rem; animation: cityArrive 0.35s ease-out; }
+    .city-story-row { display: grid; grid-template-columns: 1.03fr 0.97fr; align-items: center; gap: clamp(2rem, 5vw, 4.5rem); }
+    .city-story-row + .city-story-row { padding-top: 3.25rem; border-top: 1px solid var(--city-line); }
+    .city-story-row:nth-child(even) .city-photo-wrap { order: 2; }
+    .city-story-row.is-editing { outline: 2px dashed var(--city-coral); outline-offset: 1.25rem; }
+    .story-count { margin-left: auto; color: #8d9a93; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.11em; }
+    .city-stories-toggle { padding-top: 2.75rem; border-top: 1px solid var(--city-line); text-align: center; }
+    .city-stories-more { border: 1px solid var(--city-line); border-radius: 999px; padding: 0.6rem 1.15rem; background: #fff; color: var(--city-ink); font: inherit; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
+    .city-stories-more:hover { border-color: var(--city-coral); background: #f8f5ed; }
+    .city-stories-more:focus-visible, .city-story-more:focus-visible { outline: 3px solid #dc886f; outline-offset: 3px; }
+    @keyframes cityArrive { from { opacity: 0.65; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .city-photo-wrap { position: relative; overflow: hidden; aspect-ratio: 1.18; background: #e6ebe3; }
+    .city-photo-wrap img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .photo-label { position: absolute; bottom: 1rem; left: 1rem; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.75rem; background: #fff; color: var(--city-ink); font-size: 0.82rem; font-weight: 700; }
+    .city-story .section-kicker { display: flex; align-items: center; gap: 0.55rem; }
+    .city-story h3 { margin: 0.75rem 0 0.8rem; font-size: 2.6rem; line-height: 1.12; }
+    .city-description { margin: 0; color: var(--city-muted); font-size: 1rem; }
+    .city-description.is-full { color: #31483d; font-size: 1.05rem; line-height: 1.7; white-space: pre-line; }
+    .city-story-more { display: block; margin: 1.15rem 0 0; padding: 0; border: 0; background: none; color: #9b462f; font: inherit; font-size: 0.82rem; font-weight: 800; text-align: left; cursor: pointer; }
+    .city-story blockquote { position: relative; margin: 1.5rem 0 1.25rem; padding: 1.1rem 1.25rem 1rem 3rem; border-left: 3px solid var(--city-coral); background: #f8f5ed; }
+    .quote-mark { position: absolute; top: 0.65rem; left: 1rem; color: var(--city-coral); font-family: Georgia, serif; font-size: 2.3rem; line-height: 1; }
+    .city-story blockquote p { margin: 0 0 0.5rem; color: #31483d; font-family: var(--fm-font-display); font-size: 1.16rem; line-height: 1.45; }
+    .city-story cite { color: #66766e; font-size: 0.77rem; font-style: normal; font-weight: 600; }
+    .city-neighborhoods > span { color: #658071; }
+    .city-neighborhoods p { margin: 0.35rem 0 0; color: #42584d; font-size: 0.84rem; }
+    .city-neighborhoods b { padding: 0 0.2rem; color: var(--city-coral); }
+    .city-next-step { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 1.5rem; }
+    .city-next-step p { margin: 0; color: var(--city-muted); font-size: 0.9rem; }
+    .city-next-step p strong { color: var(--city-ink); }
+    .city-next-step a { display: inline-flex; align-items: center; gap: 0.4rem; color: #9b462f; font-size: 0.88rem; font-weight: 800; text-decoration: none; }
+    .city-story-nav { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1.25rem; }
+    .city-story-nav:empty { display: none; }
+    .city-story-chip { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--city-line); background: #fff; color: #66766e; border-radius: 999px; padding: 0.35rem 0.8rem; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .city-story-chip.is-active { color: var(--city-ink); border-color: var(--city-coral); background: #f8f5ed; }
+    .impact-city-admin { display: none; margin: 0 0 1.25rem; padding: 1rem; border: 1px solid var(--city-line); border-radius: 0.75rem; background: #fff; }
+    body.edit-mode .impact-city-admin { display: block; }
+    .impact-city-admin h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+    .impact-city-admin p { margin: 0 0 0.85rem; color: #66766e; font-size: 0.85rem; }
+    .impact-city-admin__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem 0.75rem; }
+    .impact-city-admin label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #42584d; }
+    .impact-city-admin label.span-2 { grid-column: 1 / -1; }
+    .impact-city-admin input, .impact-city-admin textarea { border: 1px solid #d1d5db; border-radius: 0.5rem; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.9rem; text-transform: none; letter-spacing: 0; font-weight: 500; color: #183d32; }
+    .impact-city-admin textarea { min-height: 4.5rem; resize: vertical; }
+    .impact-city-admin__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
+    .impact-city-admin__actions button { border: 0; border-radius: 0.5rem; padding: 0.55rem 0.8rem; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+    .impact-city-admin__actions .is-primary { background: #15803d; color: #fff; }
+    .impact-city-admin__actions .is-muted { background: #e5e7eb; color: #374151; }
+    .impact-city-admin__actions .is-danger { background: #fee2e2; color: #991b1b; }
+    .impact-city-admin__status { margin: 0.6rem 0 0; min-height: 1rem; font-size: 0.8rem; color: #66766e; }
+    .newsletter-band { background: #183d32; color: #fff; padding: 4.5rem 0; }
+    .newsletter-band h2 { font-family: var(--fm-font-display); font-size: 2.6rem; font-weight: 500; line-height: 1.1; margin: 0 0 0.75rem; }
+    .newsletter-band .band-kicker { display: flex; align-items: center; justify-content: center; gap: 0.65rem; margin: 0 0 1rem; color: #a9c6b4; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.11em; }
+    .newsletter-band .band-lede { margin: 0; color: #c5d7c9; font-size: 1.05rem; }
+    .newsletter-band label { color: #d8e5d9; font-weight: 600; }
+    .newsletter-band input[type="text"], .newsletter-band input[type="email"] { width: 100%; padding: 0.75rem 1rem; border: 1px solid #3b5d51; border-radius: 0.5rem; background: #fff; color: #183d32; font: inherit; }
+    .newsletter-band input[type="text"]:focus, .newsletter-band input[type="email"]:focus { outline: 3px solid #dc886f; outline-offset: 2px; border-color: transparent; }
+    .newsletter-band .consent-text { color: #c5d7c9; }
+    .newsletter-band .band-submit { width: 100%; padding: 1rem 2rem; border: 0; border-radius: 0.75rem; background: var(--city-coral, #db684b); color: #fff; font: inherit; font-size: 1.05rem; font-weight: 800; cursor: pointer; transition: background 0.2s ease; }
+    .newsletter-band .band-submit:hover { background: #c4573c; }
+    .newsletter-band .band-submit:focus-visible { outline: 3px solid #f2d7c6; outline-offset: 3px; }
+    .newsletter-band .band-fineprint { color: #a9c6b4; }
+    .newsletter-band .band-fineprint a { color: #f2d7c6; }
+
+
+    @media (max-width: 760px) {
+      .city-explorer { padding: 2.25rem 0 3rem; }
+      .city-selector-heading { align-items: start; flex-direction: column; }
+      .city-selector-heading h1 { font-size: 2.15rem; }
+      .city-panel { gap: 2.25rem; }
+      .city-story-row { grid-template-columns: 1fr; gap: 1.75rem; }
+      .city-story-row + .city-story-row { padding-top: 2.25rem; }
+      .city-story-row:nth-child(even) .city-photo-wrap { order: 0; }
+      .city-story-row.is-editing { outline-offset: 0.75rem; }
+      .story-count { margin-left: 0; }
+      .city-stories-toggle { padding-top: 2rem; }
+      .city-photo-wrap { aspect-ratio: 1.3; }
+      .city-story h3 { font-size: 2.2rem; }
+      .city-next-step { align-items: start; flex-direction: column; }
+      .newsletter-band { padding: 3rem 0; }
+      .newsletter-band h2 { font-size: 2.15rem; }
+      .impact-city-admin__grid { grid-template-columns: 1fr; }
+      .impact-city-admin label.span-2 { grid-column: auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .city-panel { animation: none; }
+    }
   </style>
 </head>
 
 <body class="bg-gray-50">
-  <!-- AI Search Modal Container -->
   <div id="ai-search-modal"></div>
   <!-- Navigation -->
   <nav class="bg-white/90 backdrop-blur-lg shadow-lg border-b border-gray-200 sticky top-0 z-50">
@@ -196,7 +207,7 @@
           <a href="landing.html" class="cursor-pointer">
             <img
               src="/assets/logos/foodmaps-logo.png"
-              alt="Food Maps" class="w-16 h-16 rounded-full object-cover shadow-lg hover:scale-105 transition-transform pulse-glow">
+              alt="Do Good Food Maps" class="w-16 h-16 rounded-full object-cover shadow-lg hover:scale-105 transition-transform pulse-glow">
           </a>
         </div>
 
@@ -215,7 +226,7 @@
 
           <div data-language-picker></div>
 
-          <button onclick="window.location.href='https://allgoodlivingfoundation.org/donate'"
+          <button onclick="window.location.href='donate.html'"
             class="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-3 rounded-xl font-semibold hover:from-orange-600 hover:to-orange-700 transform hover:scale-105 transition-all shadow-lg">
             Donate
           </button>
@@ -251,7 +262,7 @@
           <!-- Language Switcher for Mobile -->
           <div data-language-picker="mobile" class="px-2"></div>
 
-          <button onclick="window.location.href='https://allgoodlivingfoundation.org/donate'"
+          <button onclick="window.location.href='donate.html'"
             class="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-3 rounded-xl font-semibold hover:from-orange-600 hover:to-orange-700 transform hover:scale-105 transition-all shadow-lg mx-2 mt-2">
             Donate
           </button>
@@ -264,490 +275,109 @@
     </div>
   </nav>
 
-  <!-- Hero Section -->
-  <section class="bg-green-600 py-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-      <h1 class="text-5xl md:text-6xl font-bold text-white mb-6 fade-in editable" data-editable="hero-title" data-edit-label="Page title"
-        contenteditable="false">
-        Our Impact Story
-      </h1>
-      <p class="text-xl text-white max-w-3xl mx-auto fade-in mb-8 editable" data-editable="hero-subtitle" data-edit-label="Page subtitle"
-        contenteditable="false">
-        How local groups share extra food with people who need it
-      </p>
-      <div class="flex justify-center gap-8 mt-8">
-        <a href="#featured"
-          class="bg-white text-green-600 px-6 py-3 rounded-xl font-semibold hover:bg-gray-100 transition-all">Featured</a>
-        <a href="#news"
-          class="bg-white text-green-600 px-6 py-3 rounded-xl font-semibold hover:bg-gray-100 transition-all">News</a>
-        <a href="#stories"
-          class="bg-white text-green-600 px-6 py-3 rounded-xl font-semibold hover:bg-gray-100 transition-all">Stories</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Content Section -->
-  <section id="featured" class="py-16 bg-white">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-        <div>
-          <img src="https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=2070&auto=format&fit=crop"
-            alt="Food Distribution" class="rounded-2xl shadow-2xl w-full h-auto editable-img"
-            data-editable-img="featured-img" data-edit-label="Featured image">
-        </div>
-        <div>
-          <h1 class="text-4xl font-bold text-gray-900 mb-6 editable" data-editable="featured-title" data-edit-label="Featured heading"
-            contenteditable="false">
-            Connecting Extra Food With Local Need
-          </h1>
-          <p class="text-lg text-gray-600 leading-relaxed mb-6 editable" data-editable="featured-p1" data-edit-label="Featured paragraph 1"
-            contenteditable="false">
-            Every day, restaurants, grocery stores, and food producers have perfectly good food that goes to waste,
-            while families in our communities struggle to afford groceries. Food Maps helps move that food quickly to
-            local pickup and delivery points.
-          </p>
-          <p class="text-lg text-gray-600 leading-relaxed mb-6 editable" data-editable="featured-p2" data-edit-label="Featured paragraph 2"
-            contenteditable="false">
-            Our platform connects donors with recipients within minutes, ensuring fresh food reaches those who need it
-            most. Volunteers and staff coordinate pickup, routes, and drop-off in one place.
-          </p>
-          <button onclick="window.location.href='index.html'"
-            class="bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors inline-flex items-center gap-2">
-            Open Food Maps →
-          </button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Story Section -->
-  <section id="stories" class="py-20 bg-gray-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
-        <!-- First Image Column -->
-        <div>
-          <img src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=2070&auto=format&fit=crop"
-            alt="Community Impact" class="rounded-2xl shadow-2xl w-full h-auto mb-6 editable-img"
-            data-editable-img="sarah-img" data-edit-label="Sarah story photo">
-          <h1 class="text-3xl font-bold text-gray-900 mb-4 editable" data-editable="sarah-title" data-edit-label="Sarah story title"
-            contenteditable="false">
-            Sarah's Story: Volunteer Coordinator
-          </h1>
-          <p class="text-gray-600 leading-relaxed editable" data-editable="sarah-quote" data-edit-label="Sarah story quote" contenteditable="false">
-            "I started as a volunteer driver, picking up surplus food from local restaurants. Now I coordinate our
-            entire network in the Bay Area. Seeing families receive fresh, nutritious meals—food that would have been
-            wasted, keeps me going every day. We are feeding people and making sure good food is used."
-          </p>
-          <p class="text-gray-600 leading-relaxed mt-4 editable" data-editable="sarah-attribution" data-edit-label="Sarah story attribution"
-            contenteditable="false">
-            <strong>— Sarah Martinez, Community Coordinator, Alameda</strong>
-          </p>
-        </div>
-
-        <!-- Second Image Column -->
-        <div>
-          <img src="https://images.unsplash.com/photo-1469571486292-0ba58a3f068b?q=80&w=2070&auto=format&fit=crop"
-            alt="Food Distribution" class="rounded-2xl shadow-2xl w-full h-auto mb-6 editable-img"
-            data-editable-img="michael-img" data-edit-label="Michael story photo">
-          <h1 class="text-3xl font-bold text-gray-900 mb-4 editable" data-editable="michael-title" data-edit-label="Michael story title"
-            contenteditable="false">
-            Restaurant Partnership
-          </h1>
-          <p class="text-gray-600 leading-relaxed editable" data-editable="michael-quote" data-edit-label="Michael story quote" contenteditable="false">
-            "As a restaurant owner, I used to feel terrible about food waste at the end of each day. Food Maps
-            gave us a simple way to share extra food. Now, instead of throwing food away, we post what we have and it
-            gets picked up quickly for local families."
-          </p>
-          <p class="text-gray-600 leading-relaxed mt-4 editable" data-editable="michael-attribution" data-edit-label="Michael story attribution"
-            contenteditable="false">
-            <strong>— Michael Chen, Owner, Golden Wok Restaurant</strong>
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Video Section -->
-  <section id="news" class="py-20 bg-white">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="relative flex items-center">
-        <!-- Background Image -->
-        <img src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=2070&auto=format&fit=crop"
-          alt="Impact Story" class="w-full h-[400px] object-cover rounded-2xl editable-img"
-          data-editable-img="news-bg-img" data-edit-label="News section image">
-
-        <!-- Card overlaying from middle -->
-        <div
-          class="absolute right-0 top-1/2 transform -translate-y-1/2 w-1/2 bg-white bg-opacity-95 p-8 rounded-2xl shadow-2xl">
-          <blockquote class="text-xl font-bold text-gray-900 mb-6 italic editable" data-editable="news-quote" data-edit-label="News quote"
-            contenteditable="false">
-            "Food Maps helped us feed over 500 families during the holidays. The AI routing meant we could distribute
-            fresh food within 2 hours of donation, which we could not do before."
-          </blockquote>
-          <p class="text-gray-600 mb-4 editable" data-editable="news-attribution" data-edit-label="News attribution" contenteditable="false">
-            <strong>Director of Community Services</strong><br>
-            Alameda County Food Bank
-          </p>
-          <p class="text-sm text-gray-500 mb-6 editable" data-editable="news-description" data-edit-label="News description" contenteditable="false">
-            Thanks to our network of 150+ partners, we've prevented over 2 million pounds of food waste while providing
-            meals to families who need them.
-          </p>
-          <button onclick="window.location.href='https://allgoodlivingfoundation.org/donate'"
-            class="bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors">
-            Support This Work
-          </button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Gallery Section -->
-  <section class="py-20 bg-white">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-        <!-- Image 1 -->
-        <div>
-          <img src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=800&auto=format&fit=crop"
-            alt="Community" class="rounded-2xl shadow-lg w-full h-64 object-cover mb-4 editable-img"
-            data-editable-img="gallery-img-1" data-edit-label="Gallery image 1">
-          <h3 class="text-xl font-bold text-gray-900 mb-2 editable" data-editable="gallery-community-title" data-edit-label="Community story title"
-            contenteditable="false">Community Centers</h3>
-          <p class="text-gray-600 editable" data-editable="gallery-community-desc" data-edit-label="Community story description" contenteditable="false">
-            Partnering with 45+ community centers across the Bay Area to provide fresh meals and groceries to families
-            in need. We currently serve over 10,000 people each month.
-          </p>
-        </div>
-
-        <!-- Image 2 -->
-        <div>
-          <img src="https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=800&auto=format&fit=crop"
-            alt="Food Distribution" class="rounded-2xl shadow-lg w-full h-64 object-cover mb-4 editable-img"
-            data-editable-img="gallery-img-2" data-edit-label="Gallery image 2">
-          <h3 class="text-xl font-bold text-gray-900 mb-2 editable" data-editable="gallery-restaurant-title" data-edit-label="Restaurant story title"
-            contenteditable="false">Restaurant Partners</h3>
-          <p class="text-gray-600 editable" data-editable="gallery-restaurant-desc" data-edit-label="Restaurant story description" contenteditable="false">
-            Working with 200+ restaurants and grocers to rescue surplus food daily. Our AI routing ensures food reaches
-            recipients within about 60 minutes of donation.
-          </p>
-        </div>
-
-        <!-- Image 3 -->
-        <div>
-          <img src="https://images.unsplash.com/photo-1469571486292-0ba58a3f068b?q=80&w=800&auto=format&fit=crop"
-            alt="Impact" class="rounded-2xl shadow-lg w-full h-64 object-cover mb-4 editable-img"
-            data-editable-img="gallery-img-3" data-edit-label="Gallery image 3">
-          <h3 class="text-xl font-bold text-gray-900 mb-2 editable" data-editable="gallery-environment-title" data-edit-label="Environment story title"
-            contenteditable="false">Environmental Impact</h3>
-          <p class="text-gray-600 editable" data-editable="gallery-environment-desc" data-edit-label="Environment story description" contenteditable="false">
-            By preventing food waste, we've reduced over 1,200 tons of CO2 emissions and conserved resources equivalent
-            to 30 million gallons of water.
-          </p>
-        </div>
-      </div>
-
-      <div class="text-center mt-12">
-        <button onclick="openStoriesModal()"
-          class="bg-green-600 text-white px-8 py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors">
-          View All Stories
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Parallax Form Section -->
-  <section class="relative h-[600px] overflow-hidden">
-    <!-- Parallax Background Image -->
-    <div class="absolute inset-0 bg-fixed bg-center bg-cover editable-bg" data-editable-bg="parallax-bg-img" data-edit-label="Parallax background"
-      style="background-image: url('https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=2074&auto=format&fit=crop'); transform: translateY(0); will-change: transform;">
-    </div>
-
-    <!-- Overlay -->
-    <div class="absolute inset-0 bg-black bg-opacity-40"></div>
-
-    <!-- Form Card -->
-    <div class="relative h-full flex items-center justify-end pr-12">
-      <div class="bg-white rounded-2xl shadow-2xl p-8 w-96 max-w-md">
-        <h2 class="text-2xl font-bold text-gray-900 mb-4 editable" data-editable="form-title" data-edit-label="Contact form title" contenteditable="false">
-          Stay In Touch
-        </h2>
-        <p class="text-gray-600 mb-6 editable" data-editable="form-description" data-edit-label="Contact form description" contenteditable="false">
-          Share your story, volunteer, donate food, or get monthly updates.
-        </p>
-        <div id="formSuccess"
-          class="hidden bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-4">
-           Thank you! We'll be in touch soon.
-        </div>
-
-        <form class="space-y-4">
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">First
-                Name</label>
-              <input type="text"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent">
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
-              <input type="text"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent">
-            </div>
+  <main class="city-impact">
+    <section class="city-explorer" aria-labelledby="city-explorer-title">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="city-selector-heading">
+          <div>
+            <p class="section-kicker editable" data-editable="explorer-kicker" data-edit-label="Explorer kicker" contenteditable="false">DO GOOD FOOD MAPS <span class="story-dot"></span> LOCAL IMPACT</p>
+            <h1 id="city-explorer-title" class="editable" data-editable="explorer-title" data-edit-label="Page title" contenteditable="false">Explore local impact</h1>
           </div>
+          <span class="sample-note editable" data-editable="mockup-note" data-edit-label="Mockup disclaimer" contenteditable="false"><i class="icon-info" aria-hidden="true"></i> Concept mockup - all figures and stories are sample content</span>
+        </div>
 
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input type="email"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                placeholder="your@email.com">
+        <div class="city-tabs" id="city-tabs" data-no-edit="true" role="tablist" aria-label="Choose a city"></div>
+
+        <div class="impact-city-admin" id="impact-city-admin" data-no-edit="true"></div>
+        <div class="city-story-nav" id="city-story-nav" data-no-edit="true" aria-label="Stories in this city"></div>
+
+        <div class="city-panel" id="city-panel" data-no-edit="true" role="tabpanel" tabindex="0">
+          <article class="city-story-row">
+            <div class="city-photo-wrap">
+              <img src="https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=1400&auto=format&fit=crop" alt="Volunteers sorting food for an Oakland community distribution">
+              <span class="photo-label"><i class="icon-map-pin" aria-hidden="true"></i> Oakland, CA</span>
             </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Mobile
-                Phone</label>
-              <input type="tel"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                placeholder="+1 (555) 000-0000">
+            <div class="city-story">
+              <p class="section-kicker"><i class="icon-map-pin" aria-hidden="true"></i> OAKLAND, CALIFORNIA <span class="story-dot"></span> CITY STORY <span class="story-count">STORY 1 OF 3</span></p>
+              <h3>Good food, close to home.</h3>
+              <p class="city-description">In Oakland, neighborhood markets and community groups can work together to move fresh food from a nearby pickup to the tables that need it.</p>
+              <blockquote>
+                <span class="quote-mark" aria-hidden="true">“</span>
+                <p>When a pickup is close by, more neighbors can lend a hand. The food stays in the community, and everyone feels part of making it happen.</p>
+                <cite>Illustrative volunteer story - Oakland</cite>
+              </blockquote>
+              <div class="city-neighborhoods">
+                <span>COMMUNITY FOCUS</span>
+                <p>Neighborhood food partners <b>·</b> Community pickup points <b>·</b> Volunteer routes</p>
+              </div>
             </div>
-          </div>
+          </article>
+        </div>
 
-          <div class="text-right">
-            <button type="button" id="nextBtn"
-              class="bg-green-600 text-white px-6 py-2 rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors">
-              NEXT
-            </button>
-          </div>
-
-          <div id="interestSection" class="hidden">
-            <label class="block text-sm font-medium text-gray-900 mb-3">I'm interested
-              in:</label>
-            <div class="space-y-2">
-              <label class="flex items-center">
-                <input type="checkbox" class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500">
-                <span class="ml-2 text-gray-700">Volunteering</span>
-              </label>
-              <label class="flex items-center">
-                <input type="checkbox" class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500">
-                <span class="ml-2 text-gray-700">Donating Food</span>
-              </label>
-              <label class="flex items-center">
-                <input type="checkbox" class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500">
-                <span class="ml-2 text-gray-700">Partnership Opportunities</span>
-              </label>
-              <label class="flex items-center">
-                <input type="checkbox" class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500">
-                <span class="ml-2 text-gray-700">Monthly Updates</span>
-              </label>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4 mt-6">
-              <button type="button" id="backBtn"
-                class="bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-300 transition-colors">
-                Back
-              </button>
-              <button type="submit"
-                class="bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition-colors">
-                Let's Go!
-              </button>
-            </div>
-          </div>
-        </form>
+        <div class="city-next-step">
+          <p class="editable" data-editable="next-step-copy" data-edit-label="Share a story prompt" contenteditable="false"><strong>Know a story from your city?</strong> Help us tell it with the people who live it.</p>
+          <a href="contact.html?topic=story">Share a local story <i class="icon-arrow-up-right" aria-hidden="true"></i></a>
+        </div>
       </div>
-    </div>
-  </section>
-
-  <script>
-    // Animated counter for statistics
-    function animateCounter(id, target, suffix = '') {
-      const element = document.getElementById(id);
-      if (!element) return;
-      let current = 0;
-      const increment = target / 100;
-      const timer = setInterval(() => {
-        current += increment;
-        if (current >= target) {
-          element.textContent = target.toLocaleString() + suffix;
-          clearInterval(timer);
-        } else {
-          element.textContent = Math.floor(current).toLocaleString() + suffix;
-        }
-      }, 20);
-    }
-
-    // Initialize counters when page loads
-    window.addEventListener('load', () => {
-      setTimeout(() => {
-        animateCounter('mealsServed', 250000, '+');
-        animateCounter('poundsRescued', 2000000, '+');
-        animateCounter('partnersHelped', 150, '+');
-      }, 500);
-    });
-
-    // Form step navigation
-    document.getElementById('nextBtn').addEventListener('click', function () {
-      document.getElementById('interestSection').classList.remove('hidden');
-      this.parentElement.classList.add('hidden');
-    });
-
-    document.getElementById('backBtn').addEventListener('click', function () {
-      document.getElementById('interestSection').classList.add('hidden');
-      document.getElementById('nextBtn').parentElement.classList.remove('hidden');
-    });
-
-    // Form submission handler
-    document.addEventListener('DOMContentLoaded', () => {
-      const impactForm = document.querySelector('form');
-      if (impactForm) {
-        impactForm.addEventListener('submit', async function (e) {
-          e.preventDefault();
-
-          const formData = {
-            firstName: this.querySelector('input[type="text"]').value,
-            lastName: this.querySelectorAll('input[type="text"]')[1].value,
-            email: this.querySelector('input[type="email"]').value,
-            phone: this.querySelector('input[type="tel"]').value,
-            interests: Array.from(this.querySelectorAll('input[type="checkbox"]:checked'))
-              .map(cb => cb.nextElementSibling.textContent.trim())
-          };
-
-          try {
-            // Store in localStorage
-            const submissions = JSON.parse(localStorage.getItem('impactFormSubmissions') || '[]');
-            submissions.push({
-              ...formData,
-              timestamp: new Date().toISOString()
-            });
-            localStorage.setItem('impactFormSubmissions', JSON.stringify(submissions));
-
-            // Show success message
-            const successMsg = document.getElementById('formSuccess');
-            if (successMsg) {
-              successMsg.classList.remove('hidden');
-              setTimeout(() => successMsg.classList.add('hidden'), 5000);
-            }
-
-            // Reset form
-            this.reset();
-            document.getElementById('interestSection').classList.add('hidden');
-            document.getElementById('nextBtn').parentElement.classList.remove('hidden');
-
-            console.log('Form submitted successfully:', formData);
-          } catch (error) {
-            console.error('Error submitting form:', error);
-            alert('Thank you for your interest! We will be in touch soon.');
-          }
-        });
-      }
-    });
-
-    // Parallax scroll effect
-    window.addEventListener('scroll', function () {
-      const parallax = document.querySelector('.bg-fixed');
-      if (parallax) {
-        const scrolled = window.pageYOffset;
-        const parallaxSection = parallax.closest('section');
-        if (parallaxSection) {
-          const sectionTop = parallaxSection.offsetTop;
-          const sectionHeight = parallaxSection.offsetHeight;
-          const scrollPosition = scrolled - sectionTop;
-
-          if (scrollPosition > -sectionHeight && scrollPosition < window.innerHeight + sectionHeight) {
-            const translateY = scrollPosition * 0.5;
-            parallax.style.transform = `translateY(${translateY}px)`;
-          }
-        }
-      }
-    });
-  </script>
-
-  <!-- CTA Section -->
-  <section class="gradient-bg hero-pattern py-20">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-      <h2 class="text-4xl md:text-5xl font-bold text-white mb-6 editable" data-editable="cta-title" data-edit-label="Call to action title"
-        contenteditable="false">Help Your Community Share Food</h2>
-      <p class="text-xl text-white/90 mb-8 editable" data-editable="cta-description" data-edit-label="Call to action description" contenteditable="false">
-        Every food post helps someone nearby and keeps good food in use.
-      </p>
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <a href="index.html"
-          class="bg-white text-green-600 px-8 py-4 rounded-xl font-bold text-lg hover:bg-gray-100 transition-colors shadow-lg">
-          Open Food Maps
-        </a>
-        <a href="https://allgoodlivingfoundation.org/donate"
-          class="bg-orange-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-orange-700 transition-colors shadow-lg">
-          Donate
-        </a>
-      </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <!-- Newsletter Section -->
-  <section class="bg-white py-20">
+  <section class="newsletter-band">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div
-        class="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl p-8 md:p-12 shadow-xl border border-green-100">
-        <div class="text-center mb-8">
-          <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4 editable" data-editable="newsletter-title" data-edit-label="Newsletter title"
-            contenteditable="false">
-            Get Updates
-          </h2>
-          <p class="text-lg text-gray-600 editable" data-editable="newsletter-description" data-edit-label="Newsletter description" contenteditable="false">
-            Subscribe for local stories, program updates, and ways to help.
-          </p>
+      <div class="text-center mb-8">
+        <p class="band-kicker editable" data-editable="newsletter-kicker" data-edit-label="Newsletter kicker" contenteditable="false">DO GOOD FOOD MAPS <span class="story-dot"></span> NEWSLETTER</p>
+        <h2 class="editable" data-editable="newsletter-title" data-edit-label="Newsletter title" contenteditable="false">
+          Get Updates
+        </h2>
+        <p class="band-lede editable" data-editable="newsletter-description" data-edit-label="Newsletter description" contenteditable="false">
+          Subscribe for local stories, program updates, and ways to help.
+        </p>
+      </div>
+
+      <form id="newsletterForm" data-newsletter-form data-source="impact-story" class="max-w-2xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-sm mb-2" for="newsletter-first">First Name *</label>
+            <input type="text" id="newsletter-first" name="firstName" required placeholder="John">
+          </div>
+          <div>
+            <label class="block text-sm mb-2" for="newsletter-last">Last Name *</label>
+            <input type="text" id="newsletter-last" name="lastName" required placeholder="Doe">
+          </div>
         </div>
 
-        <form id="newsletterForm" data-newsletter-form data-source="impact-story" class="max-w-2xl mx-auto">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">First Name *</label>
-              <input type="text" name="firstName" required
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                placeholder="John">
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Last Name *</label>
-              <input type="text" name="lastName" required
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                placeholder="Doe">
-            </div>
-          </div>
+        <div class="mb-4">
+          <label class="block text-sm mb-2" for="newsletter-email">Email Address *</label>
+          <input type="email" id="newsletter-email" name="email" required placeholder="john@example.com">
+        </div>
 
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-2">Email Address *</label>
-            <input type="email" name="email" required
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-              placeholder="john@example.com">
-          </div>
+        <div class="mb-6">
+          <label class="flex items-start">
+            <input type="checkbox" name="consent" required
+              class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500 mt-1">
+            <span class="ml-2 text-sm consent-text">
+              I agree to receive updates and newsletters from Do Good Food Maps. You can unsubscribe at any time.
+            </span>
+          </label>
+        </div>
 
-          <div class="mb-6">
-            <label class="flex items-start">
-              <input type="checkbox" name="consent" required
-                class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500 mt-1">
-              <span class="ml-2 text-sm text-gray-600">
-                I agree to receive updates and newsletters from Food Maps. You can unsubscribe at any time.
-              </span>
-            </label>
-          </div>
+        <div id="newsletterSuccess" data-newsletter-success
+          class="hidden bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-4 text-center">
+        </div>
 
-          <div id="newsletterSuccess" data-newsletter-success
-            class="hidden bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-4 text-center">
-          </div>
+        <div id="newsletterError" data-newsletter-error
+          class="hidden bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg mb-4 text-center">
+        </div>
 
-          <div id="newsletterError" data-newsletter-error
-            class="hidden bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg mb-4 text-center">
-          </div>
+        <button type="submit" class="band-submit">
+          Subscribe to Newsletter
+        </button>
 
-          <button type="submit"
-            class="w-full bg-gradient-to-r from-green-600 to-green-700 text-white px-8 py-4 rounded-xl font-bold text-lg hover:from-green-700 hover:to-green-800 transition-all shadow-lg transform hover:scale-105">
-            Subscribe to Newsletter
-          </button>
-
-          <p class="text-xs text-gray-500 text-center mt-4">
-            We respect your privacy. Read our <a href="privacy.html"
-              class="text-green-600 hover:text-green-700 underline">Privacy Policy</a>.
-          </p>
-        </form>
-      </div>
+        <p class="text-xs text-center mt-4 band-fineprint">
+          We respect your privacy. Read our <a href="privacy.html" class="underline">Privacy Policy</a>.
+        </p>
+      </form>
     </div>
   </section>
 
@@ -768,17 +398,18 @@
                 alt="All Good Living Foundation" class="w-16 h-16 rounded-xl shadow-lg cursor-pointer">
             </a>
           </div>
-          <p class="text-gray-400 leading-relaxed max-w-md mb-6">
+          <p class="text-gray-400 leading-relaxed max-w-md mb-6 editable" data-editable="footer-about"
+            data-edit-label="Footer about text" contenteditable="false">
             All Good Living Foundation supports students and families in Alameda, Oakland, and nearby
             communities. Programs include school-based closets, food access support, and youth services.
             The goal is simple: provide practical help when families need it.
           </p>
           <div class="flex space-x-4">
-            <a href="https://www.instagram.com/aglfoundation/" target="_blank"
+            <a href="https://www.instagram.com/dogoodfoodmaps/" target="_blank" rel="noopener noreferrer" aria-label="Follow Do Good Food Maps on Instagram"
               class="w-10 h-10 bg-emerald-600/20 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors">
               <div class="icon-instagram text-emerald-400 hover:text-white"></div>
             </a>
-            <a href="https://www.facebook.com/aglfoundation" target="_blank"
+            <a href="https://www.facebook.com/profile.php?id=61594695751036" target="_blank" rel="noopener noreferrer" aria-label="Follow Do Good Food Maps on Facebook"
               class="w-10 h-10 bg-emerald-600/20 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors">
               <div class="icon-facebook text-emerald-400 hover:text-white"></div>
             </a>
@@ -786,9 +417,9 @@
         </div>
 
         <div>
-          <h4 class="text-white font-bold mb-6 text-lg">Get Involved</h4>
-          <ul class="space-y-3">
-            <li><a href="https://allgoodlivingfoundation.org/donate"
+          <h4 class="text-white font-bold mb-6 text-lg editable" data-editable="footer-involved-title" data-edit-label="Footer heading: Get Involved" contenteditable="false">Get Involved</h4>
+          <ul class="space-y-3" data-no-edit="true">
+            <li><a href="donate.html"
                 class="hover:text-emerald-400 transition-colors flex items-center group">
                 <div class="icon-gift mr-2 group-hover:scale-110 transition-transform"></div>
                 Donate
@@ -797,7 +428,7 @@
                 <div class="icon-heart mr-2 group-hover:scale-110 transition-transform"></div>
                 Share Food
               </a></li>
-            <li><a href="https://allgoodlivingfoundation.org/volunteer-form"
+            <li><a href="volunteer.html"
                 class="hover:text-emerald-400 transition-colors flex items-center group">
                 <div class="icon-users mr-2 group-hover:scale-110 transition-transform"></div>
                 Volunteer
@@ -810,8 +441,8 @@
         </div>
 
         <div>
-          <h4 class="text-white font-bold mb-6 text-lg">Contact</h4>
-          <ul class="space-y-3">
+          <h4 class="text-white font-bold mb-6 text-lg editable" data-editable="footer-contact-title" data-edit-label="Footer heading: Contact" contenteditable="false">Contact</h4>
+          <ul class="space-y-3" data-no-edit="true">
             <li class="flex items-center group">
               <div class="icon-mail mr-3 text-emerald-400 group-hover:scale-110 transition-transform"></div>
               <a href="mailto:info@allgoodlivingfoundation.org"
@@ -832,8 +463,9 @@
 
       <div class="border-t border-gray-800 pt-8">
         <div class="flex flex-col md:flex-row justify-between items-center">
-          <p class="text-gray-400 mb-4 md:mb-0">
-            &copy; 2025 Food Maps. All rights reserved. Built to help communities share food.
+          <p class="text-gray-400 mb-4 md:mb-0 editable" data-editable="footer-copyright"
+            data-edit-label="Footer copyright" contenteditable="false">
+            &copy; 2026 Do Good Food Maps. All rights reserved. Built to help communities share food.
           </p>
           <div class="flex space-x-6 text-sm">
             <a href="https://dogoods.store/" target="_blank" rel="noopener noreferrer"
@@ -865,156 +497,17 @@
     <div class="fm-status" data-fm-status></div>
   </div>
 
-  <!-- Stories Modal (before pageEditor.init so CMS content applies on load) -->
-  <div id="storiesModal" class="modal">
-    <div class="modal-content">
-      <div class="sticky top-0 bg-white border-b border-gray-200 p-6 rounded-t-xl">
-        <span class="close-modal" onclick="closeStoriesModal()">&times;</span>
-        <h2 class="text-3xl font-bold text-gray-900 editable" data-editable="modal-title" data-edit-label="All stories modal title" contenteditable="false">All
-          Stories</h2>
-      </div>
-      <div class="p-8">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <!-- Story 1: Sarah -->
-          <div class="bg-gray-50 rounded-xl p-6">
-            <img src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=800&auto=format&fit=crop"
-              alt="Community Impact" class="rounded-xl w-full h-48 object-cover mb-4">
-            <h3 class="text-2xl font-bold text-gray-900 mb-3 editable" data-editable="modal-sarah-title" data-edit-label="Sarah story title (modal)"
-              contenteditable="false">Sarah's Story: Volunteer Coordinator</h3>
-            <p class="text-gray-600 mb-4 editable" data-editable="modal-sarah-content" data-edit-label="Sarah story body (modal)" contenteditable="false">
-              "I started as a volunteer driver, picking up surplus food from local restaurants. Now I coordinate our
-              entire network in the Bay Area. Seeing families receive fresh, nutritious meals—food that would have been
-              wasted, keeps me going every day. We are feeding people and making sure good food is used."
-            </p>
-            <p class="text-sm text-gray-500 editable" data-editable="modal-sarah-attribution" data-edit-label="Sarah story attribution (modal)" contenteditable="false">
-              <strong>— Sarah Martinez, Community Coordinator, Alameda</strong>
-            </p>
-          </div>
-
-          <!-- Story 2: Michael -->
-          <div class="bg-gray-50 rounded-xl p-6">
-            <img src="https://images.unsplash.com/photo-1469571486292-0ba58a3f068b?q=80&w=800&auto=format&fit=crop"
-              alt="Food Distribution" class="rounded-xl w-full h-48 object-cover mb-4">
-            <h3 class="text-2xl font-bold text-gray-900 mb-3 editable" data-editable="modal-michael-title" data-edit-label="Michael story title (modal)"
-              contenteditable="false">Restaurant Partnership</h3>
-            <p class="text-gray-600 mb-4 editable" data-editable="modal-michael-content" data-edit-label="Michael story body (modal)" contenteditable="false">
-              "As a restaurant owner, I used to feel terrible about food waste at the end of each day. Food Maps
-              gave us a simple way to share extra food. Now, instead of throwing food away, we post what we have and
-              it is picked up quickly for local families."
-            </p>
-            <p class="text-sm text-gray-500 editable" data-editable="modal-michael-attribution" data-edit-label="Michael story attribution (modal)" contenteditable="false">
-              <strong>— Michael Chen, Owner, Golden Wok Restaurant</strong>
-            </p>
-          </div>
-
-          <!-- Story 3: Food Bank Director -->
-          <div class="bg-gray-50 rounded-xl p-6">
-            <img src="https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=800&auto=format&fit=crop"
-              alt="Food Bank" class="rounded-xl w-full h-48 object-cover mb-4">
-            <h3 class="text-2xl font-bold text-gray-900 mb-3 editable" data-editable="modal-foodbank-title" data-edit-label="Food bank story title"
-              contenteditable="false">Feeding 500 Families During the Holidays</h3>
-            <p class="text-gray-600 mb-4 editable" data-editable="modal-foodbank-content" data-edit-label="Food bank story body" contenteditable="false">
-              "Food Maps helped us feed over 500 families during the holidays. The AI routing meant we could distribute
-              fresh food within 2 hours of donation—something that was impossible before. Thanks to our network of 150+
-              partners, we've prevented over 2 million pounds of food waste while providing
-              meals to families who need them."
-            </p>
-            <p class="text-sm text-gray-500 editable" data-editable="modal-foodbank-attribution" data-edit-label="Food bank story attribution"
-              contenteditable="false"><strong>— Director of Community Services, Alameda County Food Bank</strong>
-            </p>
-          </div>
-
-          <!-- Story 4: Community Centers -->
-          <div class="bg-gray-50 rounded-xl p-6">
-            <img src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=800&auto=format&fit=crop"
-              alt="Community" class="rounded-xl w-full h-48 object-cover mb-4">
-            <h3 class="text-2xl font-bold text-gray-900 mb-3 editable" data-editable="modal-community-title" data-edit-label="Community centers story title"
-              contenteditable="false">Serving 10,000 People Monthly</h3>
-            <p class="text-gray-600 mb-4 editable" data-editable="modal-community-content" data-edit-label="Community centers story body" contenteditable="false">
-              Partnering with 45+ community centers across the Bay Area to provide fresh meals and groceries to families
-              in need. Food reaches people quickly in every neighborhood we serve.
-            </p>
-            <p class="text-sm text-gray-500 editable" data-editable="modal-community-attribution" data-edit-label="Community centers story attribution"
-              contenteditable="false"><strong>— Community Centers Impact Report</strong></p>
-          </div>
-
-          <!-- Story 5: Restaurant Network -->
-          <div class="bg-gray-50 rounded-xl p-6">
-            <img src="https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=800&auto=format&fit=crop"
-              alt="Food Distribution" class="rounded-xl w-full h-48 object-cover mb-4">
-            <h3 class="text-2xl font-bold text-gray-900 mb-3 editable" data-editable="modal-restaurant-title" data-edit-label="Restaurant partners story title"
-              contenteditable="false">200+ Restaurant Partners</h3>
-            <p class="text-gray-600 mb-4 editable" data-editable="modal-restaurant-content" data-edit-label="Restaurant partners story body" contenteditable="false">
-              Working with restaurants and grocers across the region to rescue surplus food daily. Our AI routing
-              ensures food reaches
-              recipients within about 60 minutes of donation.
-            </p>
-            <p class="text-sm text-gray-500 editable" data-editable="modal-restaurant-attribution" data-edit-label="Restaurant partners story attribution"
-              contenteditable="false"><strong>— Restaurant Partnership Program</strong></p>
-          </div>
-
-          <!-- Story 6: Environmental Impact -->
-          <div class="bg-gray-50 rounded-xl p-6">
-            <img src="https://images.unsplash.com/photo-1469571486292-0ba58a3f068b?q=80&w=800&auto=format&fit=crop"
-              alt="Impact" class="rounded-xl w-full h-48 object-cover mb-4">
-            <h3 class="text-2xl font-bold text-gray-900 mb-3 editable" data-editable="modal-environment-title" data-edit-label="Environmental story title"
-              contenteditable="false">Environmental Results</h3>
-            <p class="text-gray-600 mb-4 editable" data-editable="modal-environment-content" data-edit-label="Environmental story body" contenteditable="false">
-              By preventing food waste, we've reduced over 1,200 tons of CO2 emissions and conserved resources
-              equivalent
-              to 30 million gallons of water.
-            </p>
-            <p class="text-sm text-gray-500 editable" data-editable="modal-environment-attribution" data-edit-label="Environmental story attribution"
-              contenteditable="false"><strong>— Environmental Impact Assessment</strong></p>
-          </div>
-        </div>
-
-        <div class="text-center mt-8">
-          <button onclick="window.location.href='index.html'"
-            class="bg-green-600 text-white px-8 py-4 rounded-xl font-semibold hover:bg-green-700 transition-colors">
-            Open Food Maps
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="js/lib/newsletterSignup.js?v=20260814-newsletter"></script>
   <script src="js/lib/pageEditor.js?v=20260916-edit-labels"></script>
+  <script src="js/lib/impactCityCatalog.js?v=20261008-no-stats"></script>
   <script>
     window.FoodMapsPageEditor.init({
       pageId: 'impactStory',
       fullPage: true,
       migrateLocalStorageKey: 'impactStoryContent',
-      excludeSelectors: ['#newsletterForm', '#storiesModal input', '#storiesModal button']
+      excludeSelectors: ['#newsletterForm', '#impact-city-admin', '#city-story-nav', '#city-tabs', '#city-panel']
     });
-  </script>
-
-  <script>
-    function openStoriesModal() {
-      document.getElementById('storiesModal').classList.add('show');
-      document.body.style.overflow = 'hidden';
-    }
-
-    function closeStoriesModal() {
-      document.getElementById('storiesModal').classList.remove('show');
-      document.body.style.overflow = 'auto';
-    }
-
-    // Close modal when clicking outside
-    window.onclick = function (event) {
-      const modal = document.getElementById('storiesModal');
-      if (event.target === modal) {
-        closeStoriesModal();
-      }
-    }
-
-    // Close modal with Escape key
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') {
-        closeStoriesModal();
-      }
-    });
+    window.FoodMapsImpactCatalog.init({ pageId: 'impactStory' });
   </script>
 
   <!-- Mobile menu toggle functionality -->
