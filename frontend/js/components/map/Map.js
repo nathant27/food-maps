@@ -136,6 +136,36 @@ function getCenterLegendColor(center) {
   return MAP_LEGEND_DEFAULT_CENTER_COLOR;
 }
 
+function isNarrowViewport() {
+  try { return window.matchMedia('(max-width: 640px)').matches; } catch (_) { return false; }
+}
+
+// On phones the popup is restyled as a bottom sheet (see index.html). When
+// it opens, pan so the tapped pin sits in the visible area above the sheet,
+// and flag <body> so floating widgets can step aside.
+function wireMobileSheet(popup, mapRef) {
+  popup.on('open', () => {
+    if (!isNarrowViewport()) return;
+    document.body.classList.add('fm-map-sheet-open');
+    const m = mapRef.current;
+    if (!m) return;
+    try {
+      const h = m.getContainer().clientHeight || 0;
+      m.easeTo({ center: popup.getLngLat(), offset: [0, -Math.round(h * 0.24)], duration: 350 });
+    } catch (_) { /* map may be mid-teardown */ }
+  });
+  popup.on('close', () => {
+    // Another popup may be opening in the same tick; only clear the flag
+    // once none is left on screen.
+    setTimeout(() => {
+      if (!document.querySelector('.fm-map-view .mapboxgl-popup')) {
+        document.body.classList.remove('fm-map-sheet-open');
+      }
+    }, 0);
+  });
+  return popup;
+}
+
 function flyToBayArea(mapInstance, duration = 0) {
   if (!mapInstance) return;
   try {
@@ -157,6 +187,11 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
   const mapResizeObserverRef = React.useRef(null);
   const safeListings = Array.isArray(listings) ? listings : [];
   const [mapLoaded, setMapLoaded] = React.useState(false);
+  // Legend starts open on wide screens and folded into a chip on phones,
+  // where an open legend would hide a third of the map.
+  const [legendOpen, setLegendOpen] = React.useState(() => {
+    return !isNarrowViewport();
+  });
   const [mapInitError, setMapInitError] = React.useState(null);
   const [centers, setCenters] = React.useState([]);
   const [showCenterModal, setShowCenterModal] = React.useState(false);
@@ -319,14 +354,27 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
           logoPosition: 'bottom-left'
         });
 
+        const isNarrow = isNarrowViewport();
         map.current.addControl(
           new mapboxgl.NavigationControl({
-            showCompass: true,
+            // Phones pinch to zoom and rotate; the compass only adds clutter there.
+            showCompass: !isNarrow,
             showZoom: true,
             visualizePitch: false
           }),
           'top-right'
         );
+        if (mapboxgl.GeolocateControl) {
+          map.current.addControl(
+            new mapboxgl.GeolocateControl({
+              positionOptions: { enableHighAccuracy: true },
+              trackUserLocation: false,
+              showUserHeading: false,
+              fitBoundsOptions: { maxZoom: 13 }
+            }),
+            'top-right'
+          );
+        }
 
         // Wait for first idle frame to avoid rendering a blank canvas as "loaded".
         map.current.once('idle', () => {
@@ -741,7 +789,7 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
             return [listing.coords_lng + dLng, listing.coords_lat + dLat];
           })())
           .setPopup(
-            new mapboxgl.Popup({ offset: 25, maxWidth: '320px' })
+            wireMobileSheet(new mapboxgl.Popup({ offset: 25, maxWidth: '320px' }), map)
               .setHTML(`
                 <div style="padding: 0; min-width: 280px; font-family: var(--fm-font-sans);">
                   <div style="padding: 16px 20px;">
@@ -863,7 +911,7 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
       const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat([center.coords_lng, center.coords_lat])
         .setPopup(
-          new mapboxgl.Popup({ offset: 25 })
+          wireMobileSheet(new mapboxgl.Popup({ offset: 25 }), map)
             .setHTML(`
               <div style="padding: 8px;">
                 <h3 style="font-weight: bold; margin-bottom: 4px; color: ${color};">🏪 ${center.name}</h3>
@@ -1007,61 +1055,87 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
         </div>
       )}
 
-      {/* Legend - Compact and semi-transparent */}
-      <div className="absolute bottom-4 left-4 bg-white bg-opacity-90 rounded-lg shadow-md p-2.5 text-xs max-w-[200px] max-h-[42vh] overflow-y-auto">
-        <div className="font-semibold mb-1.5 text-gray-800">Legend</div>
-        <div className="flex items-center gap-1.5 mb-1.5">
-          <div style={{
-            width: '14px',
-            height: '14px',
-            borderRadius: '50% 50% 50% 0',
-            transform: 'rotate(-45deg)',
-            backgroundColor: MAP_LEGEND_LISTING_COLOR,
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <span style={{ transform: 'rotate(45deg)', fontSize: '8px' }}>🍎</span>
+      {/* Legend - collapsible; folded into a chip by default on phones */}
+      {legendOpen ? (
+        <div className="fm-map-legend absolute bottom-8 left-3 sm:left-4 z-10 bg-white/95 backdrop-blur rounded-xl shadow-md border border-gray-200 p-2.5 text-xs w-[184px] max-h-[45%] sm:max-h-[42vh] overflow-y-auto">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="font-semibold text-gray-800">Legend</span>
+            <button
+              type="button"
+              onClick={() => setLegendOpen(false)}
+              aria-label="Hide legend"
+              className="fm-map-chip-btn -mr-1 -mt-1 w-7 h-7 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
           </div>
-          <span>Food listings</span>
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <div style={{
+              width: '14px',
+              height: '14px',
+              borderRadius: '50% 50% 50% 0',
+              transform: 'rotate(-45deg)',
+              backgroundColor: MAP_LEGEND_LISTING_COLOR,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <span style={{ transform: 'rotate(45deg)', fontSize: '8px' }}>🍎</span>
+            </div>
+            <span>Food listings</span>
+          </div>
+          {showDistributionCenters && (
+            <>
+              <div className="text-[10px] uppercase tracking-wide text-gray-500 mb-1 mt-1">Providers</div>
+              {MAP_LEGEND_PROVIDER_TYPES.map((entry) => (
+                <div key={entry.label} className="flex items-center gap-1.5 mb-1">
+                  <div style={{
+                    width: '14px',
+                    height: '14px',
+                    borderRadius: '50% 50% 50% 0',
+                    transform: 'rotate(-45deg)',
+                    backgroundColor: entry.color,
+                    flexShrink: 0,
+                    border: '1.5px solid white',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                  }} />
+                  <span>{entry.label}</span>
+                </div>
+              ))}
+            </>
+          )}
         </div>
-        {showDistributionCenters && (
-          <>
-            <div className="text-[10px] uppercase tracking-wide text-gray-500 mb-1 mt-1">Providers</div>
-            {MAP_LEGEND_PROVIDER_TYPES.map((entry) => (
-              <div key={entry.label} className="flex items-center gap-1.5 mb-1">
-                <div style={{
-                  width: '14px',
-                  height: '14px',
-                  borderRadius: '50% 50% 50% 0',
-                  transform: 'rotate(-45deg)',
-                  backgroundColor: entry.color,
-                  flexShrink: 0,
-                  border: '1.5px solid white',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-                }} />
-                <span>{entry.label}</span>
-              </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setLegendOpen(true)}
+          aria-label="Show map legend"
+          className="fm-map-chip-btn absolute bottom-8 left-3 sm:left-4 z-10 flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full bg-white/95 backdrop-blur shadow-md border border-gray-200 text-xs font-semibold text-gray-800"
+        >
+          <span className="flex -space-x-1" aria-hidden="true">
+            {[MAP_LEGEND_LISTING_COLOR].concat(showDistributionCenters ? MAP_LEGEND_PROVIDER_TYPES.slice(0, 3).map(e => e.color) : []).map((c, i) => (
+              <span key={i} className="w-3 h-3 rounded-full border border-white" style={{ backgroundColor: c }} />
             ))}
-          </>
-        )}
-      </div>
+          </span>
+          Legend
+        </button>
+      )}
 
       {/* Distribution Center Inventory Modal */}
       {showDistributionCenters && showCenterModal && selectedCenter && (
         <div
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4"
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-[60] p-0 sm:p-4"
           onClick={() => setShowCenterModal(false)}
         >
           <div
-            className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[80vh] overflow-hidden"
+            className="bg-white rounded-t-2xl sm:rounded-lg shadow-xl max-w-2xl w-full max-h-[88dvh] sm:max-h-[80vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-between items-center p-6 border-b bg-green-50">
-              <div className="flex-1">
+            <div className="flex justify-between items-start gap-3 p-4 sm:p-6 border-b bg-green-50 overflow-y-auto shrink min-h-0 max-h-[45dvh] sm:max-h-none">
+              <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-2xl font-bold text-gray-900">{selectedCenter.name}</h2>
+                  <h2 className="text-xl sm:text-2xl font-bold text-gray-900 break-words">{selectedCenter.name}</h2>
                   {user && (
                     <button
                       onClick={async () => {
@@ -1104,13 +1178,13 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
               </div>
               <button
                 onClick={() => setShowCenterModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-3xl font-bold leading-none"
+                className="shrink-0 -mt-1 -mr-1 w-10 h-10 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-700 hover:bg-white/70 text-3xl font-bold leading-none"
               >
                 ×
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto max-h-[calc(80vh-160px)]">
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
               <h3 className="text-lg font-semibold mb-4">Available Food Items</h3>
 
               {centerInventory.filter(item => item.is_available).length === 0 ? (
@@ -1160,7 +1234,7 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
               )}
             </div>
 
-            <div className="p-4 border-t bg-gray-50 flex flex-wrap gap-2 justify-between items-start">
+            <div className="shrink-0 p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-gray-50 flex flex-wrap gap-2 justify-between items-start">
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => {

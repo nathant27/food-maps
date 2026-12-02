@@ -4080,9 +4080,12 @@ function AIChatPanel() {
   // ─── Floating bubble (closed state) ──────
   if (!isOpen) {
     return (
-      <div className="fixed bottom-20 right-4 sm:bottom-24 sm:right-5 z-[46] group fab-base pointer-events-auto" style={{ perspective: '600px' }}>
+      // key: the bubble and the open panel must not share DOM nodes. Without
+      // it React reused the round glow ring as the panel, and the panel's
+      // transition-all animated it out of a circle into a lopsided oval.
+      <div key="nouri-bubble" className="fixed bottom-20 right-4 sm:bottom-24 sm:right-5 z-[46] group fab-base pointer-events-auto w-[68px] h-[68px]">
         {/* Speech bubble with "?" */}
-        <div className="absolute -top-14 -left-12 animate-float-slow opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none">
+        <div className="nouri-fab-hint absolute -top-14 -left-12 animate-float-slow opacity-0 transition-opacity duration-500 pointer-events-none" aria-hidden="true">
           <div className="relative bg-white rounded-2xl px-3 py-2 shadow-lg border border-emerald-200/50">
             <span className="text-gray-600 font-bold text-lg">?</span>
             {/* Speech tail */}
@@ -4090,17 +4093,17 @@ function AIChatPanel() {
           </div>
         </div>
 
-        {/* Glow ring behind robot */}
-        <div className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-emerald-100/80" />
+        {/* Glow ring behind robot. The wrapper is exactly the robot's size,
+            so inset-0 keeps the ring centred on it. */}
+        <div className="absolute inset-0 rounded-full bg-emerald-100/80 animate-halo" aria-hidden="true" />
 
         <button
           onClick={() => setIsOpen(true)}
-          className="relative w-[68px] h-[68px] rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 animate-bob"
+          className="relative block w-[68px] h-[68px] rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 animate-bob"
           aria-label="Open Nouri AI Assistant"
-          style={{ transformStyle: 'preserve-3d' }}
         >
           {/* Robot SVG body */}
-          <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-2xl" style={{ filter: 'drop-shadow(0 8px 16px rgba(16,185,129,0.2))' }}>
+          <svg viewBox="0 0 100 100" className="w-full h-full" overflow="visible" style={{ overflow: 'visible', filter: 'drop-shadow(0 8px 16px rgba(16,185,129,0.2))' }}>
             {/* Body circle — glossy white */}
             <defs>
               <radialGradient id="bodyGrad" cx="40%" cy="35%" r="60%">
@@ -4166,7 +4169,7 @@ function AIChatPanel() {
         {/* AI link state, so a closed panel still shows it. Sits outside the
             button so it never swallows the click that opens the panel. */}
         {linkTone !== 'ok' && (
-          <span className="absolute top-0 right-0 pointer-events-none" role="status" aria-live="polite">
+          <span className="absolute bottom-1 right-0 pointer-events-none" role="status" aria-live="polite">
             <span
               className={`block w-3 h-3 rounded-full ring-2 ring-white shadow-sm ${linkStatus.dot}`}
               aria-hidden="true"
@@ -4177,11 +4180,16 @@ function AIChatPanel() {
 
         {/* Inline keyframes */}
         <style>{`
+          /* 2D only: the old rotateY wobble squashed the face sideways and
+             blurred the SVG on mobile Safari. */
           @keyframes bob {
-            0%, 100% { transform: translateY(0) rotateY(0deg); }
-            25% { transform: translateY(-6px) rotateY(3deg); }
-            50% { transform: translateY(-2px) rotateY(0deg); }
-            75% { transform: translateY(-8px) rotateY(-3deg); }
+            0%, 100% { transform: translate3d(0, 0, 0); }
+            50% { transform: translate3d(0, -5px, 0); }
+          }
+          /* Ring breathes in step with the bob so the two read as one object. */
+          @keyframes halo {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(0.92); opacity: 0.6; }
           }
           @keyframes float-slow {
             0%, 100% { transform: translateY(0) scale(1); }
@@ -4195,14 +4203,25 @@ function AIChatPanel() {
             0%, 100% { opacity: 0.7; }
             50% { opacity: 1; }
           }
-          .animate-bob { animation: bob 3s ease-in-out infinite; }
+          .animate-bob { animation: bob 3s ease-in-out infinite; will-change: transform; }
+          .animate-halo { animation: halo 3s ease-in-out infinite; }
           .animate-float-slow { animation: float-slow 2.5s ease-in-out infinite; }
           .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
           .animate-antenna-glow { animation: antenna-glow 1.5s ease-in-out infinite; }
 
-          .group:hover .animate-bob {
-            animation: bob 2s ease-in-out infinite;
-            filter: drop-shadow(0 12px 24px rgba(0,200,255,0.45));
+          /* Only real pointers: on touch screens :hover sticks after a tap. */
+          @media (hover: hover) {
+            .group:hover .nouri-fab-hint { opacity: 1; }
+            .group:hover .animate-bob,
+            .group:hover .animate-halo {
+              animation-duration: 2s;
+            }
+            .group:hover .animate-bob {
+              filter: drop-shadow(0 12px 24px rgba(16,185,129,0.35));
+            }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .animate-bob, .animate-halo, .animate-float-slow, .animate-antenna-glow { animation: none; }
           }
         `}</style>
       </div>
@@ -4215,10 +4234,10 @@ function AIChatPanel() {
     : 'fixed z-[1] inset-x-2 top-2 bottom-2 sm:inset-x-auto sm:left-auto sm:top-auto sm:bottom-20 sm:right-4 sm:w-[540px] sm:max-w-[calc(100vw-2rem)] sm:h-[820px] sm:max-h-[calc(100vh-6rem)]'
 
   return (
-    <div className="fixed inset-0 z-[60]">
+    <div key="nouri-panel" className="fixed inset-0 z-[60]">
       {/* Backdrop — same focus pattern as the mobile main menu */}
       <div
-        className="fixed inset-0 bg-black/50"
+        className="fixed inset-0 bg-black/50 nouri-backdrop-in"
         onClick={closeAssistant}
         aria-hidden="true"
       />
@@ -4227,7 +4246,7 @@ function AIChatPanel() {
         role="dialog"
         aria-modal="true"
         aria-label={language === 'es' ? 'Asistente Nouri' : 'Nouri AI Assistant'}
-        className={`${panelClasses} flex flex-col rounded-2xl shadow-xl overflow-hidden transition-all duration-300 border border-gray-200 bg-white`}
+        className={`${panelClasses} nouri-panel-in flex flex-col rounded-2xl shadow-xl overflow-hidden transition-[inset,width,height,max-width,max-height] duration-300 border border-gray-200 bg-white`}
       >
       {/* Header    {/* Header — z-30 so the ⋮ menu dropdown sits above message content */}
       <div className="relative z-30 flex-shrink-0 bg-white text-gray-900 px-4 py-3 flex items-center justify-between border-b border-gray-200">
