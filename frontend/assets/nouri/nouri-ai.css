@@ -314,6 +314,29 @@ body.has-nouri-guide-bar {
   max-height: 22px;
 }
 
+/* Chat panel entrance: a short slide-up + fade, origin at the bubble corner. */
+.nouri-panel-in {
+  transform-origin: bottom right;
+  animation: nouri-panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.nouri-backdrop-in {
+  animation: nouri-backdrop-in 0.2s ease-out;
+}
+@keyframes nouri-panel-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nouri-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nouri-panel-in,
+  .nouri-backdrop-in {
+    animation: none;
+  }
+}
+
 :root {
   --toastify-color-light: #fff;
   --toastify-color-dark: #121212;

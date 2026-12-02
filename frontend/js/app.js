@@ -2142,7 +2142,7 @@ function App() {
         );
       default:
         return (
-          <div className="flex h-[calc(100vh-64px)] min-h-[500px]">
+          <div className="fm-map-view flex">
             {/* Desktop Sidebar */}
             <div className="sidebar w-96 bg-white border-r border-[var(--border-color)] flex flex-col hidden lg:flex overflow-hidden">
               <FilterPanel
@@ -2237,26 +2237,36 @@ function App() {
                 />
               )}
 
-              {/* View Toggle */}
-              <div className="absolute top-4 right-4 z-10 bg-white rounded-lg shadow-md border border-gray-200 p-1 flex">
+              {/* View Toggle - top-left so it never collides with the map's zoom controls */}
+              <div
+                role="tablist"
+                aria-label="Show listings as"
+                className="fm-view-toggle absolute top-3 left-3 sm:top-4 sm:left-4 z-20 bg-white/95 backdrop-blur rounded-full shadow-md border border-gray-200 p-1 flex"
+              >
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'map'}
                   onClick={() => setViewMode('map')}
-                  className={`px-3 py-2 rounded text-sm font-medium transition-colors flex items-center ${viewMode === 'map'
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${viewMode === 'map'
                     ? 'bg-[var(--primary-color)] text-white'
                     : 'text-gray-600 hover:text-[var(--primary-color)]'
                     }`}
                 >
-                  <div className="icon-map text-lg mr-1"></div>
+                  <div className="icon-map text-base"></div>
                   Map
                 </button>
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
-                  className={`px-3 py-2 rounded text-sm font-medium transition-colors flex items-center ${viewMode === 'list'
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${viewMode === 'list'
                     ? 'bg-[var(--primary-color)] text-white'
                     : 'text-gray-600 hover:text-[var(--primary-color)]'
                     }`}
                 >
-                  <div className="icon-list text-lg mr-1"></div>
+                  <div className="icon-list text-base"></div>
                   List
                 </button>
               </div>
@@ -2272,6 +2282,8 @@ function App() {
                 <LocationListView
                   listings={getLocationsWithDistance()}
                   onListingClick={handleShowDetails}
+                  onClaim={handleClaimListing}
+                  user={user}
                   userLocation={userLocation}
                 />
               )}
