@@ -464,20 +464,38 @@
                     <h3 class="text-xl font-bold text-gray-900 mb-4">Add New Photo</h3>
                     <div class="space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Photo URL</label>
-                            <input type="text" id="new-photo-url" placeholder="https://example.com/image.jpg"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
-                        </div>
-                        <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Caption (Optional)</label>
                             <input type="text" id="new-photo-caption" placeholder="Enter a caption for this photo"
                                 class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <input type="file" id="new-photo-file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                            <button type="button" id="upload-photo-btn"
+                                class="w-full bg-white text-emerald-700 border-2 border-emerald-600 px-6 py-3 rounded-lg font-semibold hover:bg-emerald-50 transition-all disabled:opacity-60">
+                                <div class="flex items-center justify-center gap-2">
+                                    <div class="icon-upload text-xl"></div>
+                                    <span>Upload a photo from your device</span>
+                                </div>
+                            </button>
+                            <p id="upload-photo-status" class="hidden mt-2 text-sm" role="status"></p>
+                        </div>
+                        <div class="flex items-center gap-3 text-sm text-gray-500">
+                            <div class="flex-1 border-t border-emerald-200"></div>
+                            <span>or add by link</span>
+                            <div class="flex-1 border-t border-emerald-200"></div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Photo URL</label>
+                            <input type="text" id="new-photo-url" placeholder="https://example.com/image.jpg"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                            <p class="mt-2 text-xs text-gray-500">Google Drive links work when the file's sharing is set to
+                                &ldquo;Anyone with the link&rdquo;.</p>
                         </div>
                         <button id="add-photo-btn"
                             class="w-full bg-emerald-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-emerald-700 transition-all">
                             <div class="flex items-center justify-center gap-2">
                                 <div class="icon-plus text-xl"></div>
-                                <span>Add Photo</span>
+                                <span>Add Photo from Link</span>
                             </div>
                         </button>
                     </div>
@@ -1092,9 +1110,32 @@
         ];
 
         // Slideshow state
-        let slideshowPhotos = [];
+        let slideshowPhotos = [];      // what the hero is showing right now
+        let savedPhotos = null;        // the shared, saved set (not a fallback)
+        let editPhotos = [];           // the editor's working copy until Save
         let currentSlide = 0;
         let slideInterval;
+
+        // A Google Drive share link opens Drive's viewer page, not the image,
+        // so <img> can't show it. Point it at the file's image instead. The
+        // saved link stays as pasted, so the conversion can change here later
+        // without anyone re-saving.
+        const DRIVE_FILE_ID = /^https?:\/\/(?:drive|docs)\.google\.com\/(?:file\/d\/|(?:open|uc|thumbnail)\?(?:[^#]*&)?id=)([\w-]{20,})/;
+
+        function isDriveLink(url) {
+            return DRIVE_FILE_ID.test(url);
+        }
+
+        function slideImageUrl(url) {
+            const match = url.match(DRIVE_FILE_ID);
+            return match ? `https://lh3.googleusercontent.com/d/${match[1]}=w1920` : url;
+        }
+
+        function setSlideImageSource(img, url) {
+            // Google refuses some embeds that send the page as the referrer.
+            if (isDriveLink(url)) img.referrerPolicy = 'no-referrer';
+            img.src = slideImageUrl(url);
+        }
 
         // Check admin access
         function checkSlideshowAdminAccess() {
@@ -1166,7 +1207,10 @@
             } catch (error) {
                 console.warn('Local slideshow cache unavailable:', error);
             }
-            if (cachedPhotos?.length) showSlideshowPhotos(cachedPhotos);
+            if (cachedPhotos?.length) {
+                savedPhotos = cachedPhotos;
+                showSlideshowPhotos(cachedPhotos);
+            }
 
             try {
                 const response = await fetch('/api/pages/landing/content', {
@@ -1178,6 +1222,7 @@
                 const sharedPhotos = parseSlideshowPhotos(data.content?.slideshowPhotos);
                 // No saved slideshow (or an empty one) means the defaults.
                 const photos = sharedPhotos?.length ? sharedPhotos : [...defaultPhotos];
+                savedPhotos = photos;
                 try {
                     localStorage.setItem('slideshowPhotos', JSON.stringify(photos));
                 } catch (error) {
@@ -1265,7 +1310,7 @@
                 img.decoding = 'async';
                 img.loading = 'eager';
                 img.fetchPriority = index === currentSlide ? 'high' : 'low';
-                img.src = photo.url;
+                setSlideImageSource(img, photo.url);
                 slide.appendChild(img);
                 container.appendChild(slide);
 
@@ -1348,6 +1393,10 @@
         function openSlideshowModal() {
             const modal = document.getElementById('slideshow-admin-modal');
             if (modal) {
+                // Edit the saved set, not whatever the hero fell back to when
+                // the saved photos wouldn't load; Cancel just drops the copy.
+                editPhotos = (savedPhotos || slideshowPhotos).map(photo => ({ ...photo }));
+                setUploadStatus('');
                 modal.classList.remove('hidden');
                 renderAdminPhotoList();
                 stopSlideshow();
@@ -1367,34 +1416,72 @@
             const list = document.getElementById('admin-photo-list');
             if (!list) return;
 
-            list.innerHTML = '';
+            list.replaceChildren();
 
-            if (slideshowPhotos.length === 0) {
-                list.innerHTML = '<p class="text-gray-500 text-center py-8">No photos added yet</p>';
+            if (editPhotos.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'text-gray-500 text-center py-8';
+                empty.textContent = 'No photos added yet';
+                list.appendChild(empty);
                 return;
             }
 
-            slideshowPhotos.forEach((photo, index) => {
+            const iconButton = (icon, label, colors, onClick, disabled) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `p-2 ${colors} transition-colors disabled:opacity-30`;
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                button.disabled = Boolean(disabled);
+                button.onclick = onClick;
+                const glyph = document.createElement('div');
+                glyph.className = `${icon} text-xl`;
+                button.appendChild(glyph);
+                return button;
+            };
+
+            editPhotos.forEach((photo, index) => {
                 const item = document.createElement('div');
                 item.className = 'flex items-center gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200';
-                item.innerHTML = `
-                    <img src="${photo.url}" alt="Photo ${index + 1}" class="w-24 h-24 object-cover rounded-lg">
-                    <div class="flex-1">
-                        <p class="font-medium text-gray-900 truncate">${photo.url}</p>
-                        <p class="text-sm text-gray-600">${photo.caption || 'No caption'}</p>
-                    </div>
-                    <div class="flex gap-2">
-                        <button onclick="movePhotoUp(${index})" class="p-2 text-gray-600 hover:text-emerald-600 transition-colors" ${index === 0 ? 'disabled' : ''}>
-                            <div class="icon-chevron-up text-xl"></div>
-                        </button>
-                        <button onclick="movePhotoDown(${index})" class="p-2 text-gray-600 hover:text-emerald-600 transition-colors" ${index === slideshowPhotos.length - 1 ? 'disabled' : ''}>
-                            <div class="icon-chevron-down text-xl"></div>
-                        </button>
-                        <button onclick="removePhoto(${index})" class="p-2 text-red-600 hover:text-red-700 transition-colors">
-                            <div class="icon-trash-2 text-xl"></div>
-                        </button>
-                    </div>
-                `;
+
+                const thumb = document.createElement('img');
+                thumb.alt = `Photo ${index + 1}`;
+                thumb.className = 'w-24 h-24 object-cover rounded-lg bg-gray-200 flex-shrink-0';
+
+                const text = document.createElement('div');
+                text.className = 'flex-1 min-w-0';
+                const source = document.createElement('p');
+                source.className = 'font-medium text-gray-900 truncate';
+                source.textContent = photo.url.startsWith('/uploads/') ? 'Uploaded photo' : photo.url;
+                source.title = photo.url;
+                const caption = document.createElement('p');
+                caption.className = 'text-sm text-gray-600';
+                caption.textContent = photo.caption || 'No caption';
+                const problem = document.createElement('p');
+                problem.className = 'hidden mt-1 text-sm font-medium text-red-600';
+                problem.textContent = isDriveLink(photo.url)
+                    ? "This photo can't be shown. In Google Drive, set its sharing to “Anyone with the link”, or upload it instead."
+                    : "This photo can't be shown. Check the link, or upload the photo instead.";
+                text.append(source, caption, problem);
+
+                thumb.onerror = () => {
+                    problem.classList.remove('hidden');
+                    item.classList.replace('border-gray-200', 'border-red-300');
+                };
+                setSlideImageSource(thumb, photo.url);
+
+                const actions = document.createElement('div');
+                actions.className = 'flex gap-2';
+                actions.append(
+                    iconButton('icon-chevron-up', 'Move up', 'text-gray-600 hover:text-emerald-600',
+                        () => movePhotoUp(index), index === 0),
+                    iconButton('icon-chevron-down', 'Move down', 'text-gray-600 hover:text-emerald-600',
+                        () => movePhotoDown(index), index === editPhotos.length - 1),
+                    iconButton('icon-trash-2', 'Remove', 'text-red-600 hover:text-red-700',
+                        () => removePhoto(index), false)
+                );
+
+                item.append(thumb, text, actions);
                 list.appendChild(item);
             });
         }
@@ -1412,7 +1499,7 @@
                 return;
             }
 
-            slideshowPhotos.push({
+            editPhotos.push({
                 url: url,
                 caption: captionInput.value.trim()
             });
@@ -1425,7 +1512,7 @@
         // Remove photo
         function removePhoto(index) {
             if (confirm('Are you sure you want to remove this photo?')) {
-                slideshowPhotos.splice(index, 1);
+                editPhotos.splice(index, 1);
                 renderAdminPhotoList();
             }
         }
@@ -1433,22 +1520,111 @@
         // Move photo up
         function movePhotoUp(index) {
             if (index > 0) {
-                [slideshowPhotos[index], slideshowPhotos[index - 1]] = [slideshowPhotos[index - 1], slideshowPhotos[index]];
+                [editPhotos[index], editPhotos[index - 1]] = [editPhotos[index - 1], editPhotos[index]];
                 renderAdminPhotoList();
             }
         }
 
         // Move photo down
         function movePhotoDown(index) {
-            if (index < slideshowPhotos.length - 1) {
-                [slideshowPhotos[index], slideshowPhotos[index + 1]] = [slideshowPhotos[index + 1], slideshowPhotos[index]];
+            if (index < editPhotos.length - 1) {
+                [editPhotos[index], editPhotos[index + 1]] = [editPhotos[index + 1], editPhotos[index]];
                 renderAdminPhotoList();
+            }
+        }
+
+        // Upload a photo from the admin's device. It's shrunk to a 1920px
+        // JPEG first: nginx accepts at most 1 MB on this route, and a phone
+        // photo at full size would also slow the hero down for every visitor.
+        const SLIDE_MAX_EDGE = 1920;
+        const SLIDE_MAX_UPLOAD_BYTES = 950 * 1024;
+
+        function setUploadStatus(message, isError) {
+            const status = document.getElementById('upload-photo-status');
+            if (!status) return;
+            status.textContent = message;
+            status.classList.toggle('hidden', !message);
+            status.classList.toggle('text-red-600', Boolean(isError));
+            status.classList.toggle('text-gray-600', !isError);
+        }
+
+        async function shrinkPhotoForUpload(file) {
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const image = new Image();
+                    image.onload = () => resolve(image);
+                    image.onerror = () => reject(new Error("This file couldn't be opened as a photo. Please choose a JPG or PNG."));
+                    image.src = objectUrl;
+                });
+                let scale = Math.min(1, SLIDE_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    const context = canvas.getContext('2d');
+                    context.fillStyle = '#ffffff';  // JPEG has no transparency
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    for (const quality of [0.85, 0.75, 0.65]) {
+                        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+                        if (blob && blob.size <= SLIDE_MAX_UPLOAD_BYTES) return blob;
+                    }
+                    scale *= 0.8;
+                }
+                throw new Error("This photo couldn't be made small enough to upload.");
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        }
+
+        async function uploadSlideshowPhoto(file) {
+            const token = localStorage.getItem('auth_token');
+            if (!token) throw new Error('Please sign in as an admin to upload photos.');
+            const blob = await shrinkPhotoForUpload(file);
+            const form = new FormData();
+            form.append('image', blob, 'slide.jpg');
+            const response = await fetch('/api/pages/landing/slideshow-photo', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+                body: form
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.detail || `Upload failed (${response.status})`);
+            }
+            const data = await response.json();
+            if (!data.url) throw new Error('The server did not return the photo.');
+            return data.url;
+        }
+
+        async function onSlideshowFileChosen(event) {
+            const input = event.target;
+            const file = input.files && input.files[0];
+            input.value = '';  // choosing the same file again still fires
+            if (!file) return;
+
+            const button = document.getElementById('upload-photo-btn');
+            const captionInput = document.getElementById('new-photo-caption');
+            if (button) button.disabled = true;
+            setUploadStatus('Uploading photo…');
+            try {
+                const url = await uploadSlideshowPhoto(file);
+                editPhotos.push({ url, caption: captionInput ? captionInput.value.trim() : '' });
+                if (captionInput) captionInput.value = '';
+                renderAdminPhotoList();
+                setUploadStatus('Photo added. Click “Save Changes” to publish it.');
+            } catch (error) {
+                console.error('Slideshow upload error:', error);
+                setUploadStatus(error.message, true);
+            } finally {
+                if (button) button.disabled = false;
             }
         }
 
         // Save slideshow changes
         async function saveSlideshowChanges() {
-            if (!slideshowPhotos.length) {
+            if (!editPhotos.length) {
                 alert('Add at least one photo before saving.');
                 return;
             }
@@ -1475,7 +1651,7 @@
                         Accept: 'application/json'
                     },
                     body: JSON.stringify({
-                        content: { slideshowPhotos: JSON.stringify(slideshowPhotos) }
+                        content: { slideshowPhotos: JSON.stringify(editPhotos) }
                     })
                 });
                 if (!response.ok) {
@@ -1484,11 +1660,13 @@
                 }
 
                 const data = await response.json();
-                const savedPhotos = parseSlideshowPhotos(data.content?.slideshowPhotos);
-                if (savedPhotos === null) throw new Error('The server returned invalid slideshow data.');
+                const photos = parseSlideshowPhotos(data.content?.slideshowPhotos);
+                if (photos === null) throw new Error('The server returned invalid slideshow data.');
 
-                slideshowPhotos = savedPhotos;
-                localStorage.setItem('slideshowPhotos', JSON.stringify(savedPhotos));
+                savedPhotos = photos;
+                failedPhotoSet = null;
+                slideshowPhotos = photos.map(photo => ({ ...photo }));
+                localStorage.setItem('slideshowPhotos', JSON.stringify(photos));
                 currentSlide = 0;
                 renderSlideshow();
                 closeSlideshowModal();
@@ -1523,6 +1701,8 @@
             const cancelBtn = document.getElementById('cancel-slideshow-edit');
             const saveBtn = document.getElementById('save-slideshow-changes');
             const addPhotoBtn = document.getElementById('add-photo-btn');
+            const uploadPhotoBtn = document.getElementById('upload-photo-btn');
+            const photoFileInput = document.getElementById('new-photo-file');
 
             if (prevBtn) prevBtn.onclick = () => {
                 prevSlide();
@@ -1537,6 +1717,10 @@
             if (cancelBtn) cancelBtn.onclick = closeSlideshowModal;
             if (saveBtn) saveBtn.onclick = saveSlideshowChanges;
             if (addPhotoBtn) addPhotoBtn.onclick = addNewPhoto;
+            if (uploadPhotoBtn && photoFileInput) {
+                uploadPhotoBtn.onclick = () => photoFileInput.click();
+                photoFileInput.onchange = onSlideshowFileChosen;
+            }
 
             // Pause slideshow on hover
             const slideshowContainer = document.getElementById('slideshow-container');

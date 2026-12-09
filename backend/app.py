@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Depends, File, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -10,6 +10,7 @@ from typing import Optional, List, Dict, Any
 from backend.aws_secrets import load_aws_secrets
 from backend.env_loader import load_project_env
 from backend.ai.errors import AIError
+import hashlib
 import hmac
 import jwt
 import json
@@ -207,6 +208,7 @@ UPLOAD_PATH_LIMITS = {
     "/api/ai/upload_image": 9 * 1024 * 1024,  # handler caps at 8MB
     "/api/ai/vision-listing": 9 * 1024 * 1024,  # handler caps at 8MB
     "/api/ai/transcribe": 26 * 1024 * 1024,   # handler caps at 25MB
+    "/api/pages/landing/slideshow-photo": 1024 * 1024 + 64 * 1024,  # handler caps at 1000KB
     # JSON routes that legitimately carry more than 64KB: a pasted CSV
     # inventory in chat (message max 200k chars) and up to 100 bulk rows.
     "/api/ai/chat": 512 * 1024,
@@ -1353,6 +1355,64 @@ async def put_page_content(
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "updated_by": admin_user.id,
     }
+
+
+# Photos uploaded from the landing page's slideshow editor. The editor shrinks
+# each photo to at most 1920px before sending it, which keeps it under nginx's
+# default 1 MB body limit (only /api/ai/ is raised there) and keeps the hero
+# quick to load. Stored on the uploads volume, so they survive deploys.
+SLIDESHOW_UPLOAD_DIR = os.path.join(PROJECT_ROOT, "uploads", "slideshow")
+SLIDESHOW_MAX_IMAGE_BYTES = 1000 * 1024
+_SLIDESHOW_IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+
+def _sniff_slideshow_image_type(data: bytes) -> Optional[str]:
+    """Image type from the file's own bytes; the declared type is not trusted."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+@app.post("/api/pages/landing/slideshow-photo")
+async def upload_slideshow_photo(
+    image: UploadFile = File(...),
+    admin_user: User = Depends(verify_admin),
+):
+    """Admin-only: store one slideshow photo and return its URL.
+
+    The photo only appears in the slideshow once the editor saves the list
+    through PUT /api/pages/landing/content.
+    """
+    data = await image.read(SLIDESHOW_MAX_IMAGE_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="The photo file is empty.")
+    if len(data) > SLIDESHOW_MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="The photo is too large (1 MB maximum).")
+    kind = _sniff_slideshow_image_type(data)
+    if kind is None:
+        raise HTTPException(status_code=400, detail="Only JPG, PNG or WebP photos can be uploaded.")
+
+    # Named by content: re-uploading the same photo reuses the file, and a
+    # changed photo gets a new URL (nginx serves /uploads/ as immutable).
+    filename = hashlib.sha256(data).hexdigest()[:32] + _SLIDESHOW_IMAGE_EXTENSIONS[kind]
+    path = os.path.join(SLIDESHOW_UPLOAD_DIR, filename)
+    if not os.path.exists(path):
+        os.makedirs(SLIDESHOW_UPLOAD_DIR, exist_ok=True)
+        tmp_path = f"{path}.{secrets.token_hex(8)}.tmp"
+        try:
+            with open(tmp_path, "wb") as fh:
+                fh.write(data)
+            os.replace(tmp_path, path)
+        except OSError as exc:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            raise HTTPException(status_code=500, detail="Could not save the photo.") from exc
+
+    return {"url": f"/uploads/slideshow/{filename}", "size": len(data), "content_type": kind}
 
 
 # -----------------------------
