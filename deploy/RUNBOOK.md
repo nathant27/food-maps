@@ -92,13 +92,14 @@ sudo bash deploy/scripts/bootstrap-instance.sh
 # log out and back in for the ec2-user docker group membership to take effect
 ```
 
-That script installs Docker plus the Compose and Buildx CLI plugins.
-Amazon Linux's `docker` package is bare Engine only — without both plugins,
-`docker compose ...` fails with `unknown shorthand flag: 'f' in -f`, and
-`docker compose build` fails separately with `requires buildx 0.17.0 or
-later` once compose itself is present. Pass the same script as `--user-data`
-at launch instead to get a box that is ready immediately, with no manual SSH
-step at all.
+That script installs Docker plus the Compose and Buildx CLI plugins, and
+cron for certificate renewal. Amazon Linux's `docker` package is bare Engine
+only — without both plugins, `docker compose ...` fails with `unknown
+shorthand flag: 'f' in -f`, and `docker compose build` fails separately with
+`requires buildx 0.17.0 or later` once compose itself is present. Pass the
+same script as `--user-data` at launch instead to get a box that is ready
+immediately, with no manual SSH step at all. Staging's Terraform
+(`infra/envs/staging/main.tf`) already does this.
 
 If the containers must read the instance role, raise the IMDS hop limit.
 Container traffic to the metadata endpoint takes one extra network hop, and
@@ -387,8 +388,9 @@ To confirm cron itself fires it, temporarily set the schedule to
 `*/2 * * * *`, `tail -f` the log until a `=== starting` / `=== done` pair
 appears, then set it back. If nothing appears, check cron's own log
 (`grep CRON /var/log/syslog` on Ubuntu, `journalctl -u crond` on Amazon
-Linux). Amazon Linux 2023 ships without cron: `sudo dnf install -y cronie &&
-sudo systemctl enable --now crond`.
+Linux). Amazon Linux 2023 ships without cron; `bootstrap-instance.sh`
+installs it, and on a host set up any other way run `sudo dnf install -y
+cronie && sudo systemctl enable --now crond` first.
 
 Container logs rotate through the `json-file` driver at 10 MB by 5 files, set
 per service. The `logrotate` configuration in `guides/DEPLOYMENT_GUIDE.md`

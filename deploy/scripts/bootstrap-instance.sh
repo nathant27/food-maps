@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # EC2 user-data bootstrap for a host that will run the Food Maps container
 # stack (deploy/docker-compose.prod.yml). Installs Docker plus the Compose
-# and Buildx CLI plugins.
+# and Buildx CLI plugins, and cron for the certificate renewal job.
 #
 # Amazon Linux 2023's `docker` package is bare Engine only — it does not
 # bundle either plugin, the way Docker CE's own apt/yum repo does. Without
@@ -15,13 +15,21 @@
 # boot and still works later for ec2-user's interactive `docker compose`
 # calls — Docker's CLI searches that path for every user.
 #
-# Use as EC2 user-data directly, or run by hand over SSM/SSH on an existing
-# instance.
+# Amazon Linux 2023 also ships without cron, so a renew-certs.sh crontab
+# line (see RUNBOOK.md) is accepted but never runs and the certificate
+# silently expires. cronie is installed here, before the GitHub downloads,
+# so it is present even if one of those fails. The crontab line itself is
+# still added by hand once the repo is cloned.
+#
+# Staging's Terraform passes this file as user-data
+# (infra/envs/staging/main.tf). Use it that way directly, or run it by hand
+# over SSM/SSH on an existing instance.
 
 set -euo pipefail
 
-dnf install -y docker git
+dnf install -y docker git cronie
 systemctl enable --now docker
+systemctl enable --now crond
 usermod -aG docker ec2-user
 
 mkdir -p /usr/local/lib/docker/cli-plugins

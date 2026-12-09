@@ -4,6 +4,10 @@ resource "aws_secretsmanager_secret" "env" {
   name = "staging/env"
 }
 
+# user_data is the same bootstrap as a hand-built host: Docker, the
+# Compose/Buildx plugins system-wide, and cron. It runs at launch only; edits
+# never touch a running host. CRs are stripped because file() reads the
+# working copy, and a Windows checkout can be CRLF, which breaks the shebang.
 module "app_host" {
   source = "../../modules/app_host"
 
@@ -11,7 +15,7 @@ module "app_host" {
   environment   = "staging"
   instance_type = "t3.medium"
   ami_id        = "ami-0de449e6d2e49c030"
-  user_data     = file("${path.module}/user_data.sh")
+  user_data     = replace(file("${path.module}/../../../deploy/scripts/bootstrap-instance.sh"), "\r\n", "\n")
   vpc_id        = data.aws_vpc.default.id
   subnet_id     = data.aws_subnet.app.id
   secret_arn    = aws_secretsmanager_secret.env.arn
