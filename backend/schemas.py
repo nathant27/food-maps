@@ -222,6 +222,13 @@ class DistributionCenterResponse(BaseModel):
     created_at: datetime
     private_map_enabled: Optional[bool] = False
     hide_from_public: Optional[bool] = False
+    # Trust signals. The Providers page reads school_partner/partner_badge to
+    # tag schools, and the trust-badge admin page seeds its editor from them:
+    # left out, every center looks badge-less there and saving one clears it.
+    verified_by_aglf: Optional[bool] = False
+    school_partner: Optional[bool] = False
+    partner_badge: Optional[str] = None
+    partner_since: Optional[datetime] = None
 
     class Config:
         from_attributes = True

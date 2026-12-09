@@ -62,8 +62,11 @@
             setUsers(usersData);
           }
 
-          // Load distribution centers
-          const centersResp = await fetch('/api/centers');
+          // Load distribution centers. Sent with the admin's token so centers
+          // hidden from the public map are listed here too.
+          const centersResp = await fetch('/api/centers', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
           if (centersResp.ok) {
             const centersData = await centersResp.json();
             setCenters(centersData);
