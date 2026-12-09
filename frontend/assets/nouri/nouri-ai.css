@@ -37,8 +37,10 @@
   padding: 10px 16px;
 }
 
+/* NouriGuideBar sets --nouri-guide-bar-height to the bar's measured height;
+   72px only covers the moment before the first measurement. */
 body.has-nouri-guide-bar {
-  padding-bottom: 72px;
+  padding-bottom: var(--nouri-guide-bar-height, 72px);
 }
 
 .sr-only {

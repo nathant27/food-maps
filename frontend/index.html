@@ -48,7 +48,7 @@
     <script defer src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/lucide-static@0.516.0/font/lucide.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" crossorigin="anonymous">
-    <link href="assets/nouri/nouri-ai.css?v=20261019-prod-hardening" rel="stylesheet">
+    <link href="assets/nouri/nouri-ai.css?v=20261209-guide-bar-height" rel="stylesheet">
     <script defer src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
     <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
     <script defer
@@ -598,7 +598,6 @@
     </div>
 
     <div id="root" class="app-root--hidden"></div>
-    <div id="notification-toggle-container"></div>
     <footer class="bg-gray-900 text-gray-300 py-6">
         <div class="max-w-7xl mx-auto px-4 flex justify-center">
             <div class="flex space-x-4">
@@ -732,45 +731,8 @@
     <script type="text/babel" src="js/components/common/ConfirmationModal.js"></script>
     <script type="text/babel" src="js/components/listings/ClaimConfirmationModal.js"></script>
     <div id="nouri-ai-root" aria-hidden="false"></div>
-    <script type="text/babel" src="js/app.js?v=20261021-impact"></script>
-    <script type="module" src="assets/nouri/nouri-ai.js?v=20261019-voice-prod"></script>
-
-    <!-- Smart Notifications Toggle -->
-    <script type="text/babel">
-        const NotificationToggleContainer = () => {
-            const [user, setUser] = React.useState(null);
-
-            React.useEffect(() => {
-                const checkAuth = () => {
-                    const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
-                    if (token) {
-                        try {
-                            const payload = JSON.parse(atob(token.split('.')[1]));
-                            setUser(payload);
-                        } catch (e) {
-                            console.error('Error parsing token:', e);
-                        }
-                    }
-                };
-
-                checkAuth();
-                // Check auth periodically in case user logs in/out
-                const interval = setInterval(checkAuth, 2000);
-                return () => clearInterval(interval);
-            }, []);
-
-            if (!user) return null;
-            return <NotificationToggle />;
-        };
-
-        setTimeout(() => {
-            const toggleContainer = document.getElementById('notification-toggle-container');
-            if (toggleContainer) {
-                const root = ReactDOM.createRoot(toggleContainer);
-                root.render(<NotificationToggleContainer />);
-            }
-        }, 1500);
-    </script>
+    <script type="text/babel" src="js/app.js?v=20261209-view-scroll-top"></script>
+    <script type="module" src="assets/nouri/nouri-ai.js?v=20261209-guide-bar-height"></script>
 </body>
 
 </html>

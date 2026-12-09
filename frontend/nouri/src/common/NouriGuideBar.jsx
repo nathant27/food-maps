@@ -1,7 +1,7 @@
 /**
  * Global Nouri guide bar — one UI for chat + forms + captions.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNouriGuide } from '../../utils/NouriGuideContext'
 import { FORM_GUIDE_DESC_ID } from '../../utils/formFieldGuide'
 import { NOURI_GOALS } from '../../utils/nouriGuide/registry'
@@ -55,13 +55,35 @@ export default function NouriGuideBar() {
     || (source === 'chat' && displayText)
   )
 
+  const barRef = useRef(null)
+  const barVisible = Boolean(showBar && displayText)
+
   useEffect(() => {
     if (typeof document === 'undefined') return
-    document.body.classList.toggle('has-nouri-guide-bar', Boolean(showBar && displayText))
+    document.body.classList.toggle('has-nouri-guide-bar', barVisible)
     return () => document.body.classList.remove('has-nouri-guide-bar')
-  }, [showBar, displayText])
+  }, [barVisible])
 
-  if (!showBar || !displayText) return null
+  // Reserve the bar's real height at the bottom of the page (nouri.css reads
+  // --nouri-guide-bar-height). The bar grows with its message, often to two
+  // or three lines, so a fixed padding left the page footer underneath it.
+  useEffect(() => {
+    const el = barRef.current
+    if (!barVisible || !el || typeof document === 'undefined') return
+    const body = document.body
+    const apply = () => {
+      body.style.setProperty('--nouri-guide-bar-height', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    }
+    apply()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(apply) : null
+    observer?.observe(el)
+    return () => {
+      observer?.disconnect()
+      body.style.removeProperty('--nouri-guide-bar-height')
+    }
+  }, [barVisible])
+
+  if (!barVisible) return null
 
   const stepLabel = stepTotal > 0
     ? `Step ${stepIndex + 1} of ${stepTotal}`
@@ -76,6 +98,7 @@ export default function NouriGuideBar() {
       </span>
 
       <div
+        ref={barRef}
         className="nouri-ai-caption-bar nouri-guide-bar"
         role="region"
         aria-label="Nouri accessibility guide"

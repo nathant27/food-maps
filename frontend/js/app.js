@@ -146,6 +146,14 @@ function App() {
   const [showDetailedModal, setShowDetailedModal] = React.useState(false);
   const [detailedListing, setDetailedListing] = React.useState(null);
   const [currentView, setCurrentView] = React.useState('map');
+  // Every view starts at the top. All views share the window's scroll
+  // position, so finishing a long form (Share Food) or closing the Admin
+  // Panel after scrolling used to land back on the map scrolled to the
+  // bottom: header off-screen, footer showing. Layout effect, so the reset
+  // happens before paint instead of after a visible jump.
+  React.useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [currentView]);
   const [viewMode, setViewMode] = React.useState('map'); // 'map' or 'list'
   const [userLocation, setUserLocation] = React.useState(null);
   // When set, listings are filtered to filters.distance miles of this origin.
