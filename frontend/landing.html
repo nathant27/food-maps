@@ -156,6 +156,17 @@
         object-fit: cover;
     }
 
+    /* Shown until the first photo arrives, so a slow image host leaves a
+       soft backdrop instead of a blank white hero. */
+    #slideshow-container {
+        background: linear-gradient(135deg, #dceee3 0%, #f3efe4 100%);
+    }
+
+    .slide.slide--failed,
+    .slide-indicator.slide-indicator--failed {
+        display: none;
+    }
+
     .slide-indicator {
         width: 12px;
         height: 12px;
@@ -1132,6 +1143,7 @@
 
         function showSlideshowPhotos(photos) {
             if (sameSlideshowPhotos(photos, slideshowPhotos)) return;
+            if (failedPhotoSet && JSON.stringify(photos) === failedPhotoSet) return;
             slideshowPhotos = photos;
             if (currentSlide >= slideshowPhotos.length) currentSlide = 0;
             renderSlideshow();
@@ -1173,6 +1185,53 @@
             if (!slideshowPhotos.length) showSlideshowPhotos([...defaultPhotos]);
         }
 
+        // Slide images come from third-party hosts that can be slow or
+        // blocked, so each slide tracks whether its image is ready. Rotation
+        // only lands on ready slides, and a failed image drops out entirely,
+        // instead of fading in a blank hero or a broken-image icon.
+        let renderGeneration = 0;      // ignores load/error events from replaced slides
+        let failedPhotoSet = null;     // a set that failed entirely; don't show it again
+
+        function slideState(index) {
+            const slide = document.querySelectorAll('#slideshow-container .slide')[index];
+            return slide ? slide.dataset.state : undefined;
+        }
+
+        function markSlide(index, state) {
+            const slide = document.querySelectorAll('#slideshow-container .slide')[index];
+            const indicator = document.querySelectorAll('#slide-indicators .slide-indicator')[index];
+            if (!slide) return;
+            slide.dataset.state = state;
+            slide.classList.toggle('slide--failed', state === 'failed');
+            if (indicator) indicator.classList.toggle('slide-indicator--failed', state === 'failed');
+        }
+
+        function onSlideImageLoaded(index) {
+            markSlide(index, 'ready');
+            // Whatever loads first is better than a blank hero.
+            if (slideState(currentSlide) !== 'ready') goToSlide(index);
+        }
+
+        function onSlideImageFailed(index) {
+            markSlide(index, 'failed');
+            const states = slideshowPhotos.map((_, i) => slideState(i));
+            if (states.every((s) => s === 'failed')) {
+                if (!sameSlideshowPhotos(slideshowPhotos, defaultPhotos)) {
+                    console.warn('No slideshow photo could be loaded; showing the built-in photos.');
+                    failedPhotoSet = JSON.stringify(slideshowPhotos);
+                    slideshowPhotos = [...defaultPhotos];
+                    currentSlide = 0;
+                    renderSlideshow();
+                    startSlideshow();
+                }
+                return;
+            }
+            if (index === currentSlide) {
+                const ready = states.findIndex((s) => s === 'ready');
+                if (ready !== -1) goToSlide(ready);
+            }
+        }
+
         // Render slideshow
         function renderSlideshow() {
             const container = document.getElementById('slideshow-container');
@@ -1185,14 +1244,21 @@
             indicators.innerHTML = '';
 
             // Create slides
+            const generation = ++renderGeneration;
             slideshowPhotos.forEach((photo, index) => {
                 const slide = document.createElement('div');
                 slide.className = `slide ${index === currentSlide ? 'active' : ''}`;
+                slide.dataset.state = 'loading';
                 const img = document.createElement('img');
-                img.src = photo.url;
-                img.alt = photo.caption || 'Background image';
+                img.onload = () => { if (generation === renderGeneration) onSlideImageLoaded(index); };
+                img.onerror = () => { if (generation === renderGeneration) onSlideImageFailed(index); };
+                // Decorative background; an empty alt also keeps a failed
+                // image from printing "Background image" over the hero.
+                img.alt = photo.caption || '';
                 img.decoding = 'async';
                 img.loading = 'eager';
+                img.fetchPriority = index === currentSlide ? 'high' : 'low';
+                img.src = photo.url;
                 slide.appendChild(img);
                 container.appendChild(slide);
 
@@ -1226,20 +1292,30 @@
 
         // Navigate slides without rebuilding the photos, so the next image
         // is already loaded and can crossfade instead of flashing blank.
+        // Steps past slides whose image is still loading or has failed.
+        function stepSlide(direction) {
+            const count = slideshowPhotos.length;
+            if (count < 2) return;
+            for (let step = 1; step < count; step++) {
+                const index = (currentSlide + direction * step + count) % count;
+                if (slideState(index) === 'ready') {
+                    currentSlide = index;
+                    syncSlideState();
+                    return;
+                }
+            }
+        }
+
         function nextSlide() {
-            if (slideshowPhotos.length < 2) return;
-            currentSlide = (currentSlide + 1) % slideshowPhotos.length;
-            syncSlideState();
+            stepSlide(1);
         }
 
         function prevSlide() {
-            if (slideshowPhotos.length < 2) return;
-            currentSlide = (currentSlide - 1 + slideshowPhotos.length) % slideshowPhotos.length;
-            syncSlideState();
+            stepSlide(-1);
         }
 
         function goToSlide(index) {
-            if (!slideshowPhotos.length) return;
+            if (!slideshowPhotos.length || slideState(index) !== 'ready') return;
             currentSlide = index;
             syncSlideState();
         }
