@@ -1110,7 +1110,14 @@
                     })
                         .then(res => res.ok ? res.json() : null)
                         .then(user => {
-                            if (user && user.role === 'admin') {
+                            // Admins keep is_admin while their active role is
+                            // switched to donor/recipient; the save endpoint
+                            // authorizes on is_admin too, so match it here.
+                            const isAdmin = user && (
+                                user.is_admin === true
+                                || String(user.role || '').toLowerCase() === 'admin'
+                            );
+                            if (isAdmin) {
                                 adminBtn.classList.remove('hidden');
                             }
                         })
