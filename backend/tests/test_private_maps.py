@@ -242,7 +242,11 @@ class TestCreateListing:
     def test_pickup_times_stored_as_utc(self, client, world, db_session):
         res = self._create(client, world["donor"], pickup_start="2026-10-15T03:30:00-07:00")
         assert res.status_code == 200, res.text
-        row = db_session.query(FoodResource).filter(FoodResource.id == res.json()["listing"]["id"]).one()
+        listing = res.json()["listing"]
+        # Naive MySQL UTC must be marked as UTC so browsers don't shift it by the local offset.
+        assert listing["pickup_window_start"].startswith("2026-10-15T10:30:00")
+        assert listing["pickup_window_start"].endswith("Z")
+        row = db_session.query(FoodResource).filter(FoodResource.id == listing["id"]).one()
         assert row.pickup_window_start == datetime(2026, 10, 15, 10, 30)
 
     def test_requires_sign_in(self, client, world, db_session):

@@ -1,3 +1,29 @@
+// Listing pickup, created and claimed times are stored as naive UTC. Without
+// a zone, browsers read that clock time as local and shift it by the UTC
+// offset — a +2h pickup then showed as +9h in US Mountain time. The API now
+// marks them with "Z"; this also reads any unmarked one as UTC.
+window.parseListingInstant = function (value) {
+  if (value == null || value === '') return null;
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null;
+  let raw = String(value).trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(raw)) {
+    raw = raw.replace(' ', 'T') + 'Z';
+  }
+  const date = new Date(raw);
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+
+// Read a listing time field. Best-by dates (expiration_date) are mostly
+// calendar days saved at midnight, so they keep the browser's local reading:
+// read as UTC they would show as the day before across the US.
+window.parseListingTime = function (value, field) {
+  if (field !== 'expiration_date') return window.parseListingInstant(value);
+  if (value == null || value === '') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+
 // API utilities
 window.listingAPI = {
   getAll: async function () {

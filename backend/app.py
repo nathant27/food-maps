@@ -26,6 +26,7 @@ from backend.email_service import (
     send_volunteer_signup_email,
     send_contact_message_email,
 )
+from backend.timefmt import utc_iso
 from backend.schemas import (
     DistributionCenterResponse,
     DistributionCenterWithInventory,
@@ -1020,6 +1021,7 @@ def serialize_listing(item: FoodResource, include_donor: bool = True, include_do
         "qty": getattr(item, "qty", None),
         "unit": getattr(item, "unit", None),
         "perishability": ev(getattr(item, "perishability", None)),
+        # Mostly a calendar day stored at midnight, so not marked as UTC.
         "expiration_date": item.expiration_date.isoformat() if getattr(item, "expiration_date", None) else None,
         "date_label_type": getattr(item, "date_label_type", None),
         "address": getattr(item, "address", None),
@@ -1027,13 +1029,13 @@ def serialize_listing(item: FoodResource, include_donor: bool = True, include_do
         "coords_lng": getattr(item, "coords_lng", None),
         "community_id": getattr(item, "community_id", None),
         "is_private": bool(getattr(item, "is_private", False)),
-        "pickup_window_start": item.pickup_window_start.isoformat() if getattr(item, "pickup_window_start", None) else None,
-        "pickup_window_end": item.pickup_window_end.isoformat() if getattr(item, "pickup_window_end", None) else None,
+        "pickup_window_start": utc_iso(item.pickup_window_start) if getattr(item, "pickup_window_start", None) else None,
+        "pickup_window_end": utc_iso(item.pickup_window_end) if getattr(item, "pickup_window_end", None) else None,
         "status": getattr(item, "status", None),
-        "claimed_at": item.claimed_at.isoformat() if getattr(item, "claimed_at", None) else None,
+        "claimed_at": utc_iso(item.claimed_at) if getattr(item, "claimed_at", None) else None,
         "urgency_score": getattr(item, "urgency_score", 0) or 0,
-        "created_at": item.created_at.isoformat() if getattr(item, "created_at", None) else None,
-        "updated_at": item.updated_at.isoformat() if getattr(item, "updated_at", None) else None,
+        "created_at": utc_iso(item.created_at) if getattr(item, "created_at", None) else None,
+        "updated_at": utc_iso(item.updated_at) if getattr(item, "updated_at", None) else None,
         "verification_status": ev(getattr(item, "verification_status", None)),
         "is_refrigerated": getattr(item, "is_refrigerated", False) or False,
         "is_frozen": getattr(item, "is_frozen", False) or False,
@@ -2162,8 +2164,11 @@ def get_listings(
             if not value:
                 return None
             try:
-                ts = datetime.fromisoformat(str(value).replace('Z', '+00:00')).timestamp()
-                return ts
+                raw = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+                # Naive values are UTC wall time from MySQL, not the server's local zone.
+                if raw.tzinfo is None:
+                    raw = raw.replace(tzinfo=timezone.utc)
+                return raw.timestamp()
             except Exception:
                 return None
 

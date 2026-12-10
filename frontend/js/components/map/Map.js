@@ -10,15 +10,19 @@ function getEffectiveStatusFromListing(listing) {
   const rawStatus = String(listing?.status || '').toLowerCase();
   if (rawStatus && rawStatus !== 'available') return rawStatus;
 
-  const toTimestamp = (value) => {
+  const toTimestamp = (field) => {
+    const value = listing?.[field];
     if (!value) return null;
-    const ts = new Date(value).getTime();
+    const parsed = typeof window.parseListingTime === 'function'
+      ? window.parseListingTime(value, field)
+      : new Date(value);
+    const ts = parsed ? parsed.getTime() : NaN;
     return Number.isFinite(ts) ? ts : null;
   };
 
   const deadlines = [
-    toTimestamp(listing?.pickup_window_end),
-    toTimestamp(listing?.expiration_date)
+    toTimestamp('pickup_window_end'),
+    toTimestamp('expiration_date')
   ].filter((value) => value != null);
 
   if (deadlines.length && Math.min(...deadlines) <= Date.now()) return 'expired';
@@ -659,8 +663,12 @@ function MapComponent({ listings = [], selectedListing, onListingSelect, user })
           if (onListingSelect) onListingSelect(listing);
         });
 
-        const expirationDate = listing.pickup_window_end || listing.expiration_date;
-        const formattedExpiration = expirationDate ? new Date(expirationDate).toLocaleDateString('en-US', {
+        const expiryField = listing.pickup_window_end ? 'pickup_window_end' : 'expiration_date';
+        const expirationDate = listing[expiryField];
+        const expirationInstant = expirationDate
+          ? ((typeof window.parseListingTime === 'function' ? window.parseListingTime(expirationDate, expiryField) : null) || new Date(expirationDate))
+          : null;
+        const formattedExpiration = expirationInstant && Number.isFinite(expirationInstant.getTime()) ? expirationInstant.toLocaleString('en-US', {
           weekday: 'short',
           month: 'short',
           day: 'numeric',

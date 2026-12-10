@@ -10,25 +10,37 @@ function getEffectiveStatusFromListing(listing) {
   const rawStatus = String(listing?.status || '').toLowerCase();
   if (rawStatus && rawStatus !== 'available') return rawStatus;
 
-  const toTimestamp = (value) => {
+  const toTimestamp = (field) => {
+    const value = listing?.[field];
     if (!value) return null;
-    const ts = new Date(value).getTime();
+    const parsed = typeof window.parseListingTime === 'function'
+      ? window.parseListingTime(value, field)
+      : new Date(value);
+    const ts = parsed ? parsed.getTime() : NaN;
     return Number.isFinite(ts) ? ts : null;
   };
 
   const deadlines = [
-    toTimestamp(listing?.pickup_window_end),
-    toTimestamp(listing?.expiration_date)
+    toTimestamp('pickup_window_end'),
+    toTimestamp('expiration_date')
   ].filter((value) => value != null);
 
   if (deadlines.length && Math.min(...deadlines) <= Date.now()) return 'expired';
   return rawStatus || 'available';
 }
 
-function toDateTimeLocalValue(value) {
+function listingInstant(value, field) {
+  if (typeof window.parseListingTime === 'function') {
+    return window.parseListingTime(value, field);
+  }
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date : null;
+}
+
+function toDateTimeLocalValue(value, field) {
   if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
+  const date = listingInstant(value, field);
+  if (!date || Number.isNaN(date.getTime())) return '';
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -75,7 +87,9 @@ function ListingDetailModal({ listing, onClose, onClaim, user }) {
     unit: listing.unit || '',
     address: listing.address || '',
     pickupStart: toDateTimeLocalValue(listing.pickup_window_start) || relistDefaults.pickupStart,
-    pickupEnd: toDateTimeLocalValue(listing.pickup_window_end || listing.expiration_date) || relistDefaults.pickupEnd
+    pickupEnd: (listing.pickup_window_end
+      ? toDateTimeLocalValue(listing.pickup_window_end)
+      : toDateTimeLocalValue(listing.expiration_date, 'expiration_date')) || relistDefaults.pickupEnd
   });
 
   const listingStatus = getEffectiveStatusFromListing(listing);
@@ -743,7 +757,7 @@ function ListingDetailModal({ listing, onClose, onClaim, user }) {
                         <div>
                           <div className="text-xs text-gray-600 mb-1">Window Start</div>
                           <div className="text-sm font-medium text-gray-900">
-                            {new Date(listing.pickup_window_start).toLocaleString('en-US', {
+                            {(listingInstant(listing.pickup_window_start) || new Date(listing.pickup_window_start)).toLocaleString('en-US', {
                               month: 'short',
                               day: 'numeric',
                               hour: 'numeric',
@@ -756,7 +770,7 @@ function ListingDetailModal({ listing, onClose, onClaim, user }) {
                         <div>
                           <div className="text-xs text-gray-600 mb-1">Window End</div>
                           <div className="text-sm font-medium text-gray-900">
-                            {new Date(listing.pickup_window_end).toLocaleString('en-US', {
+                            {(listingInstant(listing.pickup_window_end) || new Date(listing.pickup_window_end)).toLocaleString('en-US', {
                               month: 'short',
                               day: 'numeric',
                               hour: 'numeric',

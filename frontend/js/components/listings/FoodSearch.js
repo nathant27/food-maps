@@ -93,15 +93,19 @@ function FoodSearch({ onClose, onSelectFood, user }) {
       const rawStatus = String(listing?.status || '').toLowerCase();
       if (rawStatus && rawStatus !== 'available') return rawStatus;
 
-      const toTimestamp = (value) => {
+      const toTimestamp = (field) => {
+        const value = listing?.[field];
         if (!value) return null;
-        const ts = new Date(value).getTime();
+        const parsed = typeof window.parseListingTime === 'function'
+          ? window.parseListingTime(value, field)
+          : new Date(value);
+        const ts = parsed ? parsed.getTime() : NaN;
         return Number.isFinite(ts) ? ts : null;
       };
 
       const deadlines = [
-        toTimestamp(listing?.pickup_window_end),
-        toTimestamp(listing?.expiration_date)
+        toTimestamp('pickup_window_end'),
+        toTimestamp('expiration_date')
       ].filter((value) => value != null);
 
       if (deadlines.length && Math.min(...deadlines) <= Date.now()) return 'expired';
@@ -122,7 +126,10 @@ function FoodSearch({ onClose, onSelectFood, user }) {
     if (request.availableToday) {
       const today = new Date().toDateString();
       filtered = filtered.filter(l => {
-        const pickupDate = new Date(l.pickup_window_start).toDateString();
+        const pickupInstant = (typeof window.parseListingInstant === 'function'
+          ? window.parseListingInstant(l.pickup_window_start)
+          : null) || new Date(l.pickup_window_start);
+        const pickupDate = pickupInstant.toDateString();
         return pickupDate === today;
       });
     }

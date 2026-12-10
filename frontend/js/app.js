@@ -1,13 +1,17 @@
 function getListingDeadlineTimestamp(listing) {
-  const toTimestamp = (value) => {
+  const toTimestamp = (field) => {
+    const value = listing?.[field];
     if (!value) return null;
-    const ts = new Date(value).getTime();
+    const parsed = typeof window.parseListingTime === 'function'
+      ? window.parseListingTime(value, field)
+      : new Date(value);
+    const ts = parsed ? parsed.getTime() : NaN;
     return Number.isFinite(ts) ? ts : null;
   };
 
   const candidates = [
-    toTimestamp(listing?.pickup_window_end),
-    toTimestamp(listing?.expiration_date)
+    toTimestamp('pickup_window_end'),
+    toTimestamp('expiration_date')
   ].filter((value) => value != null);
 
   if (!candidates.length) return null;
@@ -1261,11 +1265,14 @@ function App() {
       // Sort by urgency - critical items first
       base.sort((a, b) => {
         const getUrgencyScore = (listing) => {
-          const expirationDate = listing.expiration_date || listing.pickup_window_end;
+          const expiryField = listing.expiration_date ? 'expiration_date' : 'pickup_window_end';
+          const expirationDate = listing[expiryField];
           if (!expirationDate) return 999; // No expiration = lowest priority for sorting
 
           const now = new Date();
-          const expiry = new Date(expirationDate);
+          const expiry = (typeof window.parseListingTime === 'function'
+            ? window.parseListingTime(expirationDate, expiryField)
+            : new Date(expirationDate)) || new Date(expirationDate);
           const diffHours = (expiry - now) / (1000 * 60 * 60);
 
           if (diffHours <= 0) return 1000; // Expired = lowest priority

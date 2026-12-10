@@ -20,6 +20,7 @@ import httpx
 
 from backend.aws_secrets import load_aws_secrets
 from backend.models import public_listing_clause
+from backend.timefmt import utc_iso
 
 # Pull secrets (e.g. MAPBOX_TOKEN) from AWS Secrets Manager into the
 # process env BEFORE we read module-level config below. In production the
@@ -1799,7 +1800,7 @@ async def _search_food_near_user(
                     "longitude": r.coords_lng,
                     "distance_km": round(dist, 2) if dist is not None else None,
                     "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
-                    "pickup_by": r.pickup_window_end.isoformat() if r.pickup_window_end else None,
+                    "pickup_by": utc_iso(r.pickup_window_end),
                     "donor_id": r.donor_id,
                     "community_id": getattr(r, "community_id", None),
                     "urgency_score": r.urgency_score,
@@ -1901,9 +1902,9 @@ async def _get_recent_listings(
                     "longitude": r.coords_lng,
                     "community_id": getattr(r, "community_id", None),
                     "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
-                    "pickup_by": r.pickup_window_end.isoformat() if r.pickup_window_end else None,
+                    "pickup_by": utc_iso(r.pickup_window_end),
                     "donor_id": r.donor_id,
-                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                    "created_at": utc_iso(r.created_at),
                     **_listing_photo_fields(r),
                 })
                 if len(listings) >= safe_limit:
@@ -2009,7 +2010,7 @@ async def _get_community_listings(
                     "community_id": cid,
                     "community_name": community_name,
                     "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
-                    "pickup_by": r.pickup_window_end.isoformat() if r.pickup_window_end else None,
+                    "pickup_by": utc_iso(r.pickup_window_end),
                     **_listing_photo_fields(r),
                 })
             label = community_name or f"community #{cid}"
@@ -2097,8 +2098,8 @@ async def _get_pickup_schedule(
                     "claim_id": l.id,
                     "food_title": l.title,
                     "status": l.status,
-                    "pickup_date": l.pickup_window_start.isoformat() if l.pickup_window_start else None,
-                    "pickup_by": l.pickup_window_end.isoformat() if l.pickup_window_end else None,
+                    "pickup_date": utc_iso(l.pickup_window_start),
+                    "pickup_by": utc_iso(l.pickup_window_end),
                     "address": l.address,
                 }
                 for l in claimed
@@ -2423,8 +2424,8 @@ async def _check_pickup_schedule(
                     "claim_id": l.id,
                     "food_title": l.title,
                     "status": l.status,
-                    "pickup_date": l.pickup_window_start.isoformat() if l.pickup_window_start else None,
-                    "pickup_by": l.pickup_window_end.isoformat() if l.pickup_window_end else None,
+                    "pickup_date": utc_iso(l.pickup_window_start),
+                    "pickup_by": utc_iso(l.pickup_window_end),
                     "address": l.address,
                     "expiry_date": l.expiration_date.isoformat() if l.expiration_date else None,
                 }
@@ -2640,7 +2641,7 @@ async def _get_driver_route_plan(user_id: str, max_stops: int = 8) -> dict:
                     "address": r.address,
                     "lat": r.coords_lat,
                     "lng": r.coords_lng,
-                    "pickup_by": r.pickup_window_end.isoformat() if r.pickup_window_end else None,
+                    "pickup_by": utc_iso(r.pickup_window_end),
                     "distance_km_from_start": round(dist, 2) if dist is not None else None,
                 })
             # Simple nearest-neighbour ordering from user's current location
@@ -2733,7 +2734,7 @@ async def _get_dispatch_queue(user_id: str, max_items: int = 20) -> dict:
                     "qty": l.qty,
                     "unit": l.unit,
                     "pickup_by": (
-                        l.pickup_window_end.isoformat() if l.pickup_window_end else None
+                        utc_iso(l.pickup_window_end)
                     ),
                 })
 
@@ -3017,7 +3018,7 @@ async def _optimize_pickup_route(
                     "address": r.address,
                     "lat": float(r.coords_lat),
                     "lng": float(r.coords_lng),
-                    "pickup_by": r.pickup_window_end.isoformat() if r.pickup_window_end else None,
+                    "pickup_by": utc_iso(r.pickup_window_end),
                 })
             return {"origin": (float(o_lat), float(o_lng)), "stops": stops, "profile": profile}
         finally:
@@ -5100,7 +5101,7 @@ async def _get_my_claims(
                     "status": r.status,
                     "address": r.address,
                     "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
-                    "pickup_by": r.pickup_window_end.isoformat() if r.pickup_window_end else None,
+                    "pickup_by": utc_iso(r.pickup_window_end),
                     "display_index": i,
                     **_listing_photo_fields(r),
                 })
@@ -5202,7 +5203,7 @@ async def _update_food_listing(
                 "status": item.status,
                 "address": item.address,
                 "expiry_date": item.expiration_date.isoformat() if item.expiration_date else None,
-                "pickup_by": item.pickup_window_end.isoformat() if item.pickup_window_end else None,
+                "pickup_by": utc_iso(item.pickup_window_end),
                 **_listing_photo_fields(item),
             }
             return {
