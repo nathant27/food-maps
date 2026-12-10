@@ -15,8 +15,9 @@ window.parseListingInstant = function (value) {
 };
 
 // Read a listing time field. Best-by dates (expiration_date) are mostly
-// calendar days saved at midnight, so they keep the browser's local reading:
-// read as UTC they would show as the day before across the US.
+// calendar days saved at midnight and arrive without a zone, so they keep the
+// browser's local reading: read as UTC they would show as the day before
+// across the US. One with a time of day arrives marked "Z" and reads as UTC.
 window.parseListingTime = function (value, field) {
   if (field !== 'expiration_date') return window.parseListingInstant(value);
   if (value == null || value === '') return null;

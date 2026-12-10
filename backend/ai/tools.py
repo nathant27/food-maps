@@ -20,7 +20,7 @@ import httpx
 
 from backend.aws_secrets import load_aws_secrets
 from backend.models import public_listing_clause
-from backend.timefmt import utc_iso
+from backend.timefmt import best_by_iso, request_zone, local_time_to_utc_iso, utc_iso
 
 # Pull secrets (e.g. MAPBOX_TOKEN) from AWS Secrets Manager into the
 # process env BEFORE we read module-level config below. In production the
@@ -1347,6 +1347,31 @@ TOOL_DEFINITIONS = [
 # Dispatcher
 # ---------------------------------------------------------------------------
 
+_PICKUP_TIME_ARGS = ("pickup_window_start", "pickup_window_end", "pickup_by")
+
+
+def _pickup_times_to_utc(arguments: dict) -> dict:
+    """Read zoneless pickup times from the model as the donor's local time.
+
+    The model is told the donor's local clock, so "until 6 PM" can arrive as
+    2026-12-10T18:00:00 with no offset. Stored as is, that would be 6 PM UTC
+    (10 AM in California). Times that carry an offset pass through.
+    """
+    tz = request_zone()
+
+    def _fix(item: dict) -> dict:
+        fixed = dict(item)
+        for key in _PICKUP_TIME_ARGS:
+            if key in fixed:
+                fixed[key] = local_time_to_utc_iso(fixed[key], tz)
+        return fixed
+
+    out = _fix(arguments)
+    if isinstance(out.get("listings"), list):
+        out["listings"] = [_fix(i) if isinstance(i, dict) else i for i in out["listings"]]
+    return out
+
+
 async def execute_tool(name: str, arguments: dict) -> dict:
     handlers = {
         "search_food_near_user": _search_food_near_user,
@@ -1434,6 +1459,8 @@ async def execute_tool(name: str, arguments: dict) -> dict:
             arguments = {k: v for k, v in arguments.items() if k in allowed}
     except (TypeError, ValueError):
         pass
+    if isinstance(arguments, dict):
+        arguments = _pickup_times_to_utc(arguments)
     try:
         result = await handler(**arguments)
         if name == "search_food_near_user" and isinstance(result, dict):
@@ -1799,7 +1826,7 @@ async def _search_food_near_user(
                     "latitude": r.coords_lat,
                     "longitude": r.coords_lng,
                     "distance_km": round(dist, 2) if dist is not None else None,
-                    "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
+                    "expiry_date": best_by_iso(r.expiration_date),
                     "pickup_by": utc_iso(r.pickup_window_end),
                     "donor_id": r.donor_id,
                     "community_id": getattr(r, "community_id", None),
@@ -1901,7 +1928,7 @@ async def _get_recent_listings(
                     "latitude": r.coords_lat,
                     "longitude": r.coords_lng,
                     "community_id": getattr(r, "community_id", None),
-                    "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
+                    "expiry_date": best_by_iso(r.expiration_date),
                     "pickup_by": utc_iso(r.pickup_window_end),
                     "donor_id": r.donor_id,
                     "created_at": utc_iso(r.created_at),
@@ -2009,7 +2036,7 @@ async def _get_community_listings(
                     "address": r.address,
                     "community_id": cid,
                     "community_name": community_name,
-                    "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
+                    "expiry_date": best_by_iso(r.expiration_date),
                     "pickup_by": utc_iso(r.pickup_window_end),
                     **_listing_photo_fields(r),
                 })
@@ -2427,7 +2454,7 @@ async def _check_pickup_schedule(
                     "pickup_date": utc_iso(l.pickup_window_start),
                     "pickup_by": utc_iso(l.pickup_window_end),
                     "address": l.address,
-                    "expiry_date": l.expiration_date.isoformat() if l.expiration_date else None,
+                    "expiry_date": best_by_iso(l.expiration_date),
                 }
                 for l in claimed
             ]
@@ -5100,7 +5127,7 @@ async def _get_my_claims(
                     ),
                     "status": r.status,
                     "address": r.address,
-                    "expiry_date": r.expiration_date.isoformat() if r.expiration_date else None,
+                    "expiry_date": best_by_iso(r.expiration_date),
                     "pickup_by": utc_iso(r.pickup_window_end),
                     "display_index": i,
                     **_listing_photo_fields(r),
@@ -5202,7 +5229,7 @@ async def _update_food_listing(
                 ),
                 "status": item.status,
                 "address": item.address,
-                "expiry_date": item.expiration_date.isoformat() if item.expiration_date else None,
+                "expiry_date": best_by_iso(item.expiration_date),
                 "pickup_by": utc_iso(item.pickup_window_end),
                 **_listing_photo_fields(item),
             }

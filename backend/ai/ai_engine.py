@@ -963,7 +963,25 @@ def _build_system_prompt(training_data: dict, conversation_tone: str = "warm") -
         "system_base",
         "You are Nouri, the Do Good Food Maps AI assistant — a warm and helpful community food-sharing guide for the Do Good Food Maps platform. Always refer to the product as Do Good Food Maps and yourself as Nouri.",
     )
-    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now_utc = datetime.now(timezone.utc)
+    now_str = now_utc.strftime("%Y-%m-%d %H:%M UTC")
+    # The user types and reads local times; without their zone the model
+    # wrote "until 6 PM" as 6 PM UTC (10 AM in California).
+    try:
+        from backend.timefmt import request_zone
+        user_tz = request_zone()
+        now_local = now_utc.astimezone(user_tz)
+        offset = now_local.strftime("%z")
+        offset = f"{offset[:3]}:{offset[3:]}"
+        now_str += (
+            f". The user's local time is {now_local.strftime('%A %Y-%m-%d %I:%M %p')} "
+            f"({user_tz.key}, UTC{offset}). Times the user names are local: write "
+            f"them in ISO 8601 with that offset (e.g. {now_local.strftime('%Y-%m-%d')}"
+            f"T18:00:00{offset} for 6 PM today). Tool results give times in UTC "
+            f"(ending in Z); state them to the user in their local time."
+        )
+    except Exception:
+        pass
 
     # Hard rule: when the user asks the assistant to *do* something, the
     # assistant must call the matching tool instead of describing how the

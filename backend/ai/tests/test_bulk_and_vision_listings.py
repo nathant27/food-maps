@@ -194,9 +194,11 @@ class TestInsertBulkListingMysql:
 class TestBulkListingsRoute:
     def test_creates_available_rows_with_community_and_photo(self, client, owner):
         inserts = []
+        zones = []
 
-        def _insert(row):
+        def _insert(row, tz=None):
             inserts.append(row)
+            zones.append(tz)
             return {"id": 100 + len(inserts), "status": row.get("status")}
 
         with patch(
@@ -231,6 +233,7 @@ class TestBulkListingsRoute:
                             "expiry_date": "2099-06-01",
                         }
                     ],
+                    "tz": "America/New_York",
                 },
             )
 
@@ -238,6 +241,8 @@ class TestBulkListingsRoute:
         body = resp.json()
         assert body["created"] == 1
         assert body["failed"] == 0
+        # The uploader's clock decides when the best-by day ends.
+        assert zones[0].key == "America/New_York"
         assert body["ids"] == ["101"]
         assert body["statuses"] == ["available"]
         assert body["awaiting_approval"] is False
@@ -249,7 +254,7 @@ class TestBulkListingsRoute:
     def test_resolves_community_name_then_inserts(self, client, owner):
         inserts = []
 
-        def _insert(row):
+        def _insert(row, tz=None):
             inserts.append(dict(row))
             return {"id": 5, "status": "available"}
 
@@ -320,7 +325,7 @@ class TestBulkListingsRoute:
         assert resp.status_code == 403
 
     def test_partial_failure_is_reported(self, client, owner):
-        def _insert(row):
+        def _insert(row, tz=None):
             if row["title"] == "Bad":
                 raise RuntimeError("db down")
             return {"id": 9, "status": "available"}

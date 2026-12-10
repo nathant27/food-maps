@@ -145,6 +145,16 @@ def _category_match(user, food) -> bool:
 # Template drafting (fallback when OpenAI is unavailable / disabled)
 # ---------------------------------------------------------------------------
 
+def _pickup_end_text(value: datetime) -> str:
+    """Pickup end on the platform's clock (Pacific); stored times are UTC.
+
+    Recipients' own zones aren't stored, and printing the UTC clock time
+    read 8 hours late in California.
+    """
+    from backend.timefmt import local_display, zone
+    return local_display(value, zone(), "%a %I:%M %p")
+
+
 def _template_en(user_name: str, food, donor_name: str) -> str:
     title = getattr(food, "title", "fresh food")
     addr = getattr(food, "address", "") or ""
@@ -152,7 +162,7 @@ def _template_en(user_name: str, food, donor_name: str) -> str:
     name = (user_name or "there").split()[0]
     window = ""
     if getattr(food, "pickup_window_end", None):
-        window = f" Pickup by {food.pickup_window_end.strftime('%a %I:%M %p')}."
+        window = f" Pickup by {_pickup_end_text(food.pickup_window_end)}."
     location = f" at {short_addr}" if short_addr else ""
     return (
         f"Hi {name}! {donor_name or 'A donor'} just posted \"{title}\"{location}.{window} "
@@ -167,7 +177,7 @@ def _template_es(user_name: str, food, donor_name: str) -> str:
     name = (user_name or "hola").split()[0]
     window = ""
     if getattr(food, "pickup_window_end", None):
-        window = f" Recoger antes de {food.pickup_window_end.strftime('%a %I:%M %p')}."
+        window = f" Recoger antes de {_pickup_end_text(food.pickup_window_end)}."
     location = f" en {short_addr}" if short_addr else ""
     return (
         f"¡Hola {name}! {donor_name or 'Un donante'} acaba de publicar \"{title}\"{location}.{window} "

@@ -57,6 +57,17 @@ function isUnintelligibleVoiceDetail(text) {
   );
 }
 
+// The browser's IANA time zone (e.g. America/Los_Angeles). The server reads
+// times the user types ("pickup until 6 PM") on this clock; without it
+// they were saved as UTC, 8 hours off in California.
+function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch (_) {
+    return undefined;
+  }
+}
+
 const aiChatService = {
   async chat(userId, message, opts = {}) {
     return resilientJson('/api/ai/chat', {
@@ -69,6 +80,7 @@ const aiChatService = {
         accessibility_profile: opts.accessibilityProfile,
         guide_state: opts.guideState,
         lang: opts.lang,
+        tz: browserTimeZone(),
       }),
     }, { timeout: 60000, label: 'ai/chat' });
   },
@@ -84,7 +96,7 @@ const aiChatService = {
     return resilientJson('/api/ai/confirm', {
       method: 'POST',
       // Backend model is AIConfirmRequest{user_id, confirmed}.
-      body: JSON.stringify({ user_id: userId, confirmed: payload.confirm !== false }),
+      body: JSON.stringify({ user_id: userId, confirmed: payload.confirm !== false, tz: browserTimeZone() }),
     }, { timeout: 45000, label: 'ai/confirm' });
   },
 
@@ -116,6 +128,8 @@ const aiChatService = {
     if (opts.guideState) {
       fd.append('guide_state', JSON.stringify(opts.guideState));
     }
+    const tz = browserTimeZone();
+    if (tz) fd.append('tz', tz);
 
     const res = await resilientFetch(
       '/api/ai/voice',
@@ -191,6 +205,7 @@ const aiChatService = {
       body: JSON.stringify({
         user_id: String(opts.userId ?? ''),
         listings: rows,
+        tz: browserTimeZone(),
       }),
     });
   },

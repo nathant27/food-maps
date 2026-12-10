@@ -26,7 +26,7 @@ from backend.email_service import (
     send_volunteer_signup_email,
     send_contact_message_email,
 )
-from backend.timefmt import utc_iso
+from backend.timefmt import best_by_iso, utc_iso
 from backend.schemas import (
     DistributionCenterResponse,
     DistributionCenterWithInventory,
@@ -1021,8 +1021,7 @@ def serialize_listing(item: FoodResource, include_donor: bool = True, include_do
         "qty": getattr(item, "qty", None),
         "unit": getattr(item, "unit", None),
         "perishability": ev(getattr(item, "perishability", None)),
-        # Mostly a calendar day stored at midnight, so not marked as UTC.
-        "expiration_date": item.expiration_date.isoformat() if getattr(item, "expiration_date", None) else None,
+        "expiration_date": best_by_iso(getattr(item, "expiration_date", None)),
         "date_label_type": getattr(item, "date_label_type", None),
         "address": getattr(item, "address", None),
         "coords_lat": getattr(item, "coords_lat", None),

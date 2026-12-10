@@ -259,8 +259,10 @@ def resolve_community_mysql(
         db.close()
 
 
-def insert_bulk_listing_mysql(row: dict[str, Any]) -> dict[str, Any]:
-    """Insert one listing row into food_resources; returns {id, status}."""
+def insert_bulk_listing_mysql(row: dict[str, Any], tz=None) -> dict[str, Any]:
+    """Insert one listing row into food_resources; returns {id, status}.
+
+    tz is the uploader's ZoneInfo (platform default when None)."""
     from backend.app import SessionLocal
     from backend.models import FoodResource, FoodCategory, PerishabilityLevel
 
@@ -320,7 +322,14 @@ def insert_bulk_listing_mysql(row: dict[str, Any]) -> dict[str, Any]:
         allergens = json.dumps(allergens)
 
     now = datetime.utcnow()
-    pickup_end = expiration_date or (now + timedelta(days=3))
+    # Pickable until the end of the best-by day on the uploader's clock.
+    # expiration_date is that day at midnight; as the pickup end it read as
+    # midnight UTC, the afternoon before in California.
+    if expiration_date is not None:
+        from backend.timefmt import end_of_local_day_utc, zone
+        pickup_end = end_of_local_day_utc(expiration_date, tz or zone())
+    else:
+        pickup_end = now + timedelta(days=3)
 
     community_id = None
     raw_cid = row.get("community_id")

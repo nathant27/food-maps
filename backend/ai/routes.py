@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.aws_secrets import load_aws_secrets
+from backend.timefmt import set_request_zone, zone
 
 from backend.ai.ai_engine import (
     conversation_engine,
@@ -248,6 +249,8 @@ class AIChatRequest(BaseModel):
     lang: Optional[str] = Field(default=None, max_length=8)
     accessibility_profile: Optional[dict] = None
     guide_state: Optional[dict] = None
+    # The browser's IANA time zone, so typed times are read on the user's clock.
+    tz: Optional[str] = Field(default=None, max_length=64)
 
 
 class AIChatResponse(BaseModel):
@@ -410,6 +413,8 @@ class BulkListingItem(BaseModel):
 class BulkListingsRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=128)
     listings: List[BulkListingItem] = Field(min_length=1, max_length=_MAX_BULK_LISTINGS)
+    # The browser's IANA time zone, so typed times are read on the user's clock.
+    tz: Optional[str] = Field(default=None, max_length=64)
 
 
 class EnrichListingsRequest(BaseModel):
@@ -795,7 +800,7 @@ async def ai_bulk_listings(
                     row,
                     fetch_community_location_mysql(row.get("community_id")),
                 )
-            inserted = insert_bulk_listing_mysql(row)
+            inserted = insert_bulk_listing_mysql(row, tz=zone(body.tz))
             rid = inserted.get("id")
             if rid:
                 created_ids.append(str(rid))
@@ -962,6 +967,7 @@ async def ai_chat(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> dict:
     _enforce_rate_limit(request)
+    set_request_zone(body.tz)
     uid = _parse_user_id(body.user_id)
     await _require_owner(credentials, uid)
     lang = resolve_lang(request, body.message)
@@ -1418,9 +1424,11 @@ async def ai_voice(
     lang: Optional[str] = Form(default=None, max_length=8),
     accessibility_profile: Optional[str] = Form(default=None),
     guide_state: Optional[str] = Form(default=None),
+    tz: Optional[str] = Form(default=None, max_length=64),
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> dict:
     _enforce_rate_limit(request)
+    set_request_zone(tz)
     uid = _parse_user_id(user_id)
     ui_lang = str(lang or "").lower()[:2]
     # Voice is a real-user only surface (recording audio requires an
@@ -1888,6 +1896,8 @@ async def ai_feedback(
 class AIConfirmRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=64)
     confirmed: bool
+    # The browser's IANA time zone, so typed times are read on the user's clock.
+    tz: Optional[str] = Field(default=None, max_length=64)
 
 
 @router.post("/confirm", response_model=AIChatResponse)
@@ -1909,6 +1919,7 @@ async def ai_confirm(
                           "Cancelled" response.
     """
     _enforce_rate_limit(request)
+    set_request_zone(body.tz)
     uid = _parse_user_id(body.user_id)
     await _require_owner(credentials, uid)
     lang = resolve_lang(request)

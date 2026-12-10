@@ -21,6 +21,9 @@ python-dotenv==1.0.0
 python-multipart==0.0.26
 sqlalchemy==2.0.23
 twilio==8.10.0
+# IANA time zones for zoneinfo (backend/timefmt.py) even if the base image
+# ships without /usr/share/zoneinfo.
+tzdata==2026.4
 uvicorn==0.24.0
 # AI agent stack - upper bounds keep installs on 0.3-era APIs used by backend/agent/
 openai>=1.10.0,<2
