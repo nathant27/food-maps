@@ -1361,6 +1361,13 @@ function App() {
       return;
     }
 
+    // A donor who switches to recipient still can't claim food they posted.
+    const ownerId = listing && (listing.donor_id ?? listing.donorId ?? (listing.donor && listing.donor.id));
+    if (ownerId != null && user.id != null && String(ownerId) === String(user.id)) {
+      if (typeof window.showAlert === 'function') window.showAlert("You posted this listing, so you can't claim it. To test claiming, use food posted by a different account.", { title: 'Your listing', variant: 'error' });
+      return;
+    }
+
     // Ensure token exists
     const token = localStorage.getItem('auth_token');
     if (!token) {
@@ -1414,7 +1421,7 @@ function App() {
           if (typeof window.showAlert === 'function') window.showAlert('A phone number is required to claim food.', { title: 'Phone required', variant: 'error' });
           return;
         }
-        if (/already|not available|expired|405|method not allowed/i.test(msg)) {
+        if (/already|not available|expired|own listing|not found|405|method not allowed/i.test(msg)) {
           if (typeof window.showAlert === 'function') window.showAlert(msg, { title: 'Unable to claim', variant: 'error' });
           return;
         }

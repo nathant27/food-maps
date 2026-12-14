@@ -159,6 +159,7 @@ function ListingDetailModal({ listing, onClose, onClaim, user }) {
     return '';
   }, [user, normalizeRole]);
   const canEdit = userRole === 'donor' && currentUserId && listingDonorId && (currentUserId === listingDonorId);
+  const isOwnListing = Boolean(currentUserId && listingDonorId && currentUserId === listingDonorId);
   const canFavoriteListing = userRole !== 'donor';
 
   const getListingFavoritesMap = React.useCallback(() => {
@@ -858,7 +859,9 @@ function ListingDetailModal({ listing, onClose, onClaim, user }) {
                 )}
 
               <div className="flex space-x-3 pt-4">
-                {canClaim ? (
+                {canClaim && isOwnListing ? (
+                  <div className="flex-1 bg-gray-100 text-gray-800 px-4 py-2 rounded-lg text-center">You posted this listing, so you can't claim it</div>
+                ) : canClaim ? (
                   <button onClick={() => { onClaim(listing.id); onClose(); }} className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg">Claim This Food</button>
                 ) : (listingStatus === 'claimed' || listingStatus === 'pending_confirmation') ? (
                   <div className="flex-1 bg-yellow-100 text-yellow-800 px-4 py-2 rounded-lg text-center">Already Claimed</div>

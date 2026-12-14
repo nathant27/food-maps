@@ -284,7 +284,11 @@ function DetailedModal({ listing, onClose, onClaim }) {
     ? listing.images.filter((u) => typeof u === 'string' && u.trim().length > 0)
     : [];
   const heroImage = listingImages.length > 0 ? listingImages[0] : categoryImage;
-  const canClaim = listingStatus === 'available';
+  // A donor who switches to recipient still can't claim their own food.
+  const viewerId = user && user.id != null ? String(user.id) : '';
+  const ownerId = String(listing.donor_id ?? listing.donorId ?? (listing.donor && listing.donor.id) ?? '');
+  const isOwnListing = Boolean(viewerId && ownerId && viewerId === ownerId);
+  const canClaim = listingStatus === 'available' && !isOwnListing;
 
   return React.createElement('div', {
     className: 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4',

@@ -127,6 +127,8 @@ function ListingCard({ listing, onClaim, onSelect, user }) {
     const value = listing?.donor_id ?? listing?.donorId ?? listing?.donor?.id;
     return value != null ? String(value) : null;
   }, [listing]);
+  // A donor who switches to recipient still can't claim their own food.
+  const isOwnListing = Boolean(currentUserId && listingDonorId && currentUserId === listingDonorId);
 
   const getListingFavoritesMap = React.useCallback(() => {
     if (!currentUserId) return {};
@@ -698,12 +700,16 @@ function ListingCard({ listing, onClaim, onSelect, user }) {
       )}
 
       {listingStatus === 'available' && !isClaimedByMe && user?.role === 'recipient' && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onClaim(listing.id); }}
-          className="btn-primary w-full mt-2"
-        >
-          Claim
-        </button>
+        isOwnListing ? (
+          <div className="text-xs text-gray-500 text-center mt-2">You posted this listing, so you can't claim it.</div>
+        ) : (
+          <button
+            onClick={(e) => { e.stopPropagation(); onClaim(listing.id); }}
+            className="btn-primary w-full mt-2"
+          >
+            Claim
+          </button>
+        )
       )}
     </div>
   );
