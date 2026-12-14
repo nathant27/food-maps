@@ -317,17 +317,24 @@ function AuthModal({ onClose, onAuth }) {
 
   try {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[10100]" data-name="auth-modal" data-file="js/components/auth/AuthModal.js">
-        <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-          <div className="flex justify-between items-center mb-4">
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[10100]" data-name="auth-modal" data-file="js/components/auth/AuthModal.js">
+        {/* The sign-up form is taller than many screens: cap the window at the
+            visible height (dvh, with a vh fallback) and scroll the form inside it,
+            so the title and close button stay in view. */}
+        <div
+          className="bg-white rounded-lg w-full max-w-md flex flex-col overflow-hidden max-h-[calc(100vh-2rem)]"
+          style={{ maxHeight: 'calc(100dvh - 2rem)' }}
+        >
+          <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-[var(--border-color)] shrink-0">
             <h2 className="text-xl font-bold text-[var(--text-primary)]">
               {isLogin ? 'Sign In' : 'Create Account'}
             </h2>
-            <button onClick={onClose} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+            <button onClick={onClose} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]" aria-label="Close">
               <div className="icon-x text-xl"></div>
             </button>
           </div>
 
+          <div className="overflow-y-auto overscroll-contain px-6 pt-4 pb-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             {!isLogin && (
               <div>
@@ -427,18 +434,18 @@ function AuthModal({ onClose, onAuth }) {
                     }`}
                 />
                 {approvalValid === true && (
-                  <p className="text-sm text-green-600 mt-1">
+                  <div className="text-sm text-green-600 mt-1">
                     Valid{approvalCommunityName ? ` — joins ${approvalCommunityName}` : ''}
-                  </p>
+                  </div>
                 )}
                 {approvalValid === false && formData.approvalCode && (
-                  <p className="text-sm text-red-600 mt-1">
+                  <div className="text-sm text-red-600 mt-1">
                     Invalid or already used approval code
-                  </p>
+                  </div>
                 )}
-                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                <div className="text-xs text-[var(--text-secondary)] mt-1">
                   Required. Get this from your school or Do Good Food Maps coordinator.
-                </p>
+                </div>
               </div>
             )}
 
@@ -458,14 +465,14 @@ function AuthModal({ onClose, onAuth }) {
                     }`}
                 />
                 {referralValid === true && referrerName && (
-                  <p className="text-sm text-green-600 mt-1">
+                  <div className="text-sm text-green-600 mt-1">
                      Referred by {referrerName}
-                  </p>
+                  </div>
                 )}
                 {referralValid === false && formData.referralCode && (
-                  <p className="text-sm text-red-600 mt-1">
+                  <div className="text-sm text-red-600 mt-1">
                     Invalid referral code
-                  </p>
+                  </div>
                 )}
               </div>
             )}
@@ -500,6 +507,7 @@ function AuthModal({ onClose, onAuth }) {
             >
               {isLogin ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
             </button>
+          </div>
           </div>
         </div>
       </div>
