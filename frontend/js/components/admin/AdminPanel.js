@@ -73,6 +73,7 @@ function AdminPanel({ onClose }) {
     const [listingsLoading, setListingsLoading] = React.useState(false);
     const [showFeedbackViewer, setShowFeedbackViewer] = React.useState(false);
     const [centersError, setCentersError] = React.useState('');
+    const [centerSearch, setCenterSearch] = React.useState('');
     const [referralsError, setReferralsError] = React.useState('');
     const [listingsError, setListingsError] = React.useState('');
     const [pendingApprovals, setPendingApprovals] = React.useState([]);
@@ -1026,11 +1027,26 @@ function AdminPanel({ onClose }) {
       ], rows);
     };
 
+    // Centers matching the admin search box (name, address, phone, category, ...).
+    const filteredCenters = () => {
+      const needle = centerSearch.trim().toLowerCase();
+      if (!needle) return centers;
+      return centers.filter((c) => {
+        const hay = [
+          c.name, c.address, c.phone, c.description, c.hours, c.website,
+          c.eligibility, c.languages, c.coverage_areas,
+          parseCenterTypes(c.provider_types).join(' '),
+          c.id != null ? `#${c.id}` : '',
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(needle);
+      });
+    };
+
     const exportCentersCsv = () => {
       const socialApi = (typeof window !== 'undefined' && window.FoodMapsSocialMedia)
         ? window.FoodMapsSocialMedia
         : null;
-      const rows = centers.map((c) => {
+      const rows = filteredCenters().map((c) => {
         const social = socialApi
           ? socialApi.parseSocialMedia(c.social_media)
           : (typeof c.social_media === 'object' && c.social_media ? c.social_media : {});
@@ -1252,6 +1268,8 @@ function AdminPanel({ onClose }) {
       }
     };
 
+    const visibleCenters = filteredCenters();
+
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-3 sm:p-5"
         data-name="admin-panel" data-file="js/components/admin/AdminPanel.js">
@@ -1357,7 +1375,7 @@ function AdminPanel({ onClose }) {
                   <button
                     type="button"
                     onClick={exportCentersCsv}
-                    disabled={!centers.length}
+                    disabled={!visibleCenters.length}
                     className="btn-secondary flex items-center disabled:opacity-50"
                   >
                     <div className="icon-download mr-2"></div>
@@ -1663,11 +1681,27 @@ function AdminPanel({ onClose }) {
                 </div>
               )}
 
+              <div className="space-y-2">
+                <input
+                  type="search"
+                  value={centerSearch}
+                  onChange={(e) => setCenterSearch(e.target.value)}
+                  placeholder="Search by name, address, phone, or category…"
+                  aria-label="Search distribution centers"
+                  className={inputClass}
+                />
+                <p className="text-sm text-gray-600">
+                  {centerSearch.trim()
+                    ? <>Showing <strong className="text-gray-900">{visibleCenters.length}</strong> of {centers.length} centers</>
+                    : <><strong className="text-gray-900">{centers.length}</strong> center{centers.length === 1 ? '' : 's'}</>}
+                </p>
+              </div>
+
               <div className="grid gap-4">
                 {centersError && (
                   <div className="p-3 bg-red-50 text-red-700 rounded-lg border border-red-200">{centersError}</div>
                 )}
-                {centers.map(center => {
+                {visibleCenters.map(center => {
                   const centerTypes = parseCenterTypes(center.provider_types);
                   return (
                   <div key={center.id} className="card">
@@ -1802,6 +1836,11 @@ function AdminPanel({ onClose }) {
                 {centers.length === 0 && (
                   <div className="text-center py-8 text-gray-500">
                     No distribution centers found. Add one to get started.
+                  </div>
+                )}
+                {centers.length > 0 && visibleCenters.length === 0 && (
+                  <div className="text-center py-8 text-gray-500">
+                    No centers match “{centerSearch.trim()}”.
                   </div>
                 )}
               </div>
