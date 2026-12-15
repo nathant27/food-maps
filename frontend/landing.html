@@ -363,6 +363,55 @@
             }
         });
     </script>
+    <style>
+        .impact-section { background: #2b5436; color: #fff; padding: 5.5rem 0; }
+        .impact-section [hidden] { display: none !important; }
+        .impact-inner { max-width: 82rem; margin: 0 auto; padding: 0 1rem; }
+        .impact-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 2.75rem; }
+        .impact-label { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.18em; line-height: 1.3; text-transform: uppercase; }
+        .impact-kicker { color: #8ee3b4; font-size: 0.875rem; margin-bottom: 1rem; }
+        .impact-title { color: #fff; font-size: clamp(2.25rem, 4.2vw, 3.5rem); }
+        .impact-link { display: inline-flex; align-items: center; gap: 0.375rem; color: #8ee3b4; font-size: 1.125rem; font-weight: 700; line-height: 1.4; padding-bottom: 0.5rem; transition: color 0.15s; }
+        .impact-link:hover { color: #fff; }
+        .impact-grid { display: grid; gap: 1.5rem; }
+        .impact-card { background: #3d6648; border: 1px solid #4c7657; border-radius: 1.75rem; min-width: 0; }
+        .impact-food { display: flex; flex-direction: column; justify-content: space-between; gap: 2.5rem; padding: 2rem 1.5rem; }
+        .impact-food .impact-label { color: #f2a766; }
+        .impact-total { font-size: clamp(3.75rem, 8vw, 6.5rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; margin-top: 0.125rem; }
+        .impact-total-unit { color: #dce7df; font-size: 0.375em; letter-spacing: 0; }
+        .impact-food-desc { color: #dce7df; font-size: 1.125rem; line-height: 1.5; margin-top: 0.25rem; }
+        .impact-bar { display: flex; height: 0.875rem; border-radius: 999px; overflow: hidden; background: #f2a766; }
+        .impact-bar-claimed { flex: 1 1 0; background: #f2a766; }
+        .impact-bar-recovered { flex: 0 1 0; background: #f1ce66; }
+        .impact-split { display: grid; gap: 1.75rem; }
+        .impact-part-label { display: flex; align-items: center; gap: 0.625rem; color: #f0e6d2; font-size: 1rem; line-height: 1.4; }
+        .impact-swatch { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 0.1875rem; background: #f2a766; }
+        .impact-part--recovered .impact-swatch { background: #f1ce66; }
+        .impact-part-value { color: #f2a766; font-size: clamp(2.5rem, 3.4vw, 3rem); font-weight: 700; line-height: 1.3; }
+        .impact-part--recovered .impact-part-value { color: #f1ce66; }
+        .impact-part-note { color: #c5d3c8; font-size: 0.875rem; line-height: 1.5; }
+        .impact-stats { display: grid; gap: 1.25rem; }
+        .impact-stat { display: flex; flex-direction: column; justify-content: center; padding: 1.75rem 1.5rem; }
+        .impact-stat-value { font-size: 3.75rem; font-weight: 700; line-height: 1.25; }
+        .impact-stat-text { color: #e6ede8; font-size: 1.0625rem; line-height: 1.5; }
+        .impact-stat--families .impact-label, .impact-stat--families .impact-stat-value { color: #f29aca; }
+        .impact-stat--schools .impact-label, .impact-stat--schools .impact-stat-value { color: #8fd1f4; }
+        .impact-stat--organizations .impact-label, .impact-stat--organizations .impact-stat-value { color: #c7b3f8; }
+        .impact-updated { color: #c5d3c8; font-size: 0.875rem; line-height: 1.5; margin-top: 2.75rem; }
+        @media (min-width: 640px) {
+            .impact-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .impact-food { padding: 3rem; }
+        }
+        @media (min-width: 640px) and (max-width: 1023px) {
+            .impact-stats { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+            .impact-stat { justify-content: flex-start; }
+        }
+        @media (min-width: 1024px) {
+            .impact-grid { grid-template-columns: minmax(0, 2.06fr) minmax(0, 1fr); }
+            .impact-food { min-height: 35.75rem; }
+            .impact-stat { padding: 1.5rem 2.25rem; }
+        }
+    </style>
 </head>
 
 <body class="min-h-screen bg-white">
@@ -625,85 +674,64 @@
         </div>
     </section>
 
-    <!-- Impact Section -->
-    <section id="impact" class="py-24 bg-green-900 text-white relative overflow-hidden">
-        <!-- Background Pattern -->
-        <div class="absolute inset-0 bg-white/5 opacity-30" aria-hidden="true"></div>
-
-        <div class="max-w-7xl mx-auto px-4 text-center relative z-10">
-            <div class="mb-16">
-                <div
-                    class="inline-flex items-center bg-emerald-500/20 text-emerald-300 px-6 py-2 rounded-full font-semibold mb-6 border border-emerald-500/30 editable" data-editable="impact-badge" contenteditable="false">
-                    Results So Far
+    <!-- Impact Section: numbers come from /api/public/stats (see loadImpactStats) -->
+    <section id="impact" class="impact-section">
+        <div class="impact-inner">
+            <div class="impact-header">
+                <div>
+                    <div class="impact-label impact-kicker editable" data-editable="impact-badge" contenteditable="false">Results So Far</div>
+                    <h2 class="fm-display-title impact-title editable" data-editable="impact-title" contenteditable="false">What We Have Done Together</h2>
                 </div>
-                <h2 class="fm-display-title text-5xl md:text-6xl font-bold mb-6 text-white editable" data-editable="impact-title" contenteditable="false">
-                    What We Have Done Together
-                </h2>
-                <p class="text-xl md:text-2xl text-gray-300 mb-6 max-w-4xl mx-auto leading-relaxed editable" data-editable="impact-subtitle" contenteditable="false">
-                    A focused view of impact and live product access.
-                </p>
-                <a href="communities.html" class="inline-flex items-center gap-2 mb-12 text-emerald-200 font-semibold hover:text-white transition-colors">
-                    See active communities
-                    <span class="icon-arrow-right" aria-hidden="true"></span>
-                </a>
+                <a href="communities.html" class="impact-link">See active communities <span class="icon-arrow-right" aria-hidden="true"></span></a>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                <div
-                    class="bg-white/10 rounded-3xl p-8 border border-white/10 text-left">
-                    <div class="text-xs mb-4 uppercase tracking-[0.2em] text-orange-300 font-semibold editable" data-editable="impact-card1-label" contenteditable="false">Nutrition</div>
-                    <div id="impact-pounds-value" class="text-5xl font-bold text-orange-400 mb-3" data-no-edit="true">85K+
+            <div class="impact-grid">
+                <div class="impact-card impact-food">
+                    <div>
+                        <div class="impact-label editable" data-editable="impact-food-label" contenteditable="false">Food Moved To Families</div>
+                        <div class="impact-total" data-no-edit="true"><span id="impact-total-value" data-no-edit="true">–</span> <span class="impact-total-unit" data-no-edit="true">lbs</span></div>
+                        <div class="impact-food-desc editable" data-editable="impact-food-desc" contenteditable="false">Fresh food kept out of landfills and put on tables across the East Bay.</div>
                     </div>
-                    <div class="text-orange-200 text-lg font-medium mb-2 editable" data-editable="impact-card1-title" contenteditable="false">Lbs Donated</div>
-                    <div id="impact-pounds-note" class="text-gray-400 text-sm editable" data-editable="impact-card1-note" contenteditable="false">Updated regularly from completed and claimed listings</div>
-                </div>
-                <div
-                    class="bg-white/10 rounded-3xl p-8 border border-white/10 text-left">
-                    <div class="text-xs mb-4 uppercase tracking-[0.2em] text-pink-300 font-semibold editable" data-editable="impact-card2-label" contenteditable="false">Families</div>
-                    <div id="impact-families-value" class="text-5xl font-bold text-pink-400 mb-3" data-no-edit="true">2,500+
+
+                    <div class="impact-bar" aria-hidden="true">
+                        <div id="impact-bar-claimed" class="impact-bar-claimed"></div>
+                        <div id="impact-bar-recovered" class="impact-bar-recovered"></div>
                     </div>
-                    <div class="text-pink-200 text-lg font-medium mb-2 editable" data-editable="impact-card2-title" contenteditable="false">Families Helped</div>
-                    <div id="impact-families-note" class="text-gray-400 text-sm editable" data-editable="impact-card2-note" contenteditable="false">Community pickup support across active service areas</div>
+
+                    <div class="impact-split">
+                        <div class="impact-part impact-part--claimed">
+                            <div class="impact-part-label" data-no-edit="true"><span class="impact-swatch" aria-hidden="true"></span><span class="editable" data-editable="impact-claimed-label" contenteditable="false">Claimed, shared &amp; donated</span></div>
+                            <div id="impact-pounds-value" class="impact-part-value" data-no-edit="true">–</div>
+                            <div class="impact-part-note editable" data-editable="impact-claimed-note" contenteditable="false">From claimed and completed listings</div>
+                        </div>
+                        <div class="impact-part impact-part--recovered" data-impact-card="recovered">
+                            <div class="impact-part-label" data-no-edit="true"><span class="impact-swatch" aria-hidden="true"></span><span class="editable" data-editable="impact-recovered-label" contenteditable="false">Recovered</span></div>
+                            <div id="impact-recovered-value" class="impact-part-value" data-no-edit="true">–</div>
+                            <div class="impact-part-note editable" data-editable="impact-recovered-note" contenteditable="false">Rescued through recovery partners</div>
+                        </div>
+                    </div>
                 </div>
-                <div
-                    class="bg-white/10 rounded-3xl p-8 border border-white/10 text-left">
-                    <div class="text-xs mb-4 uppercase tracking-[0.2em] text-emerald-300 font-semibold editable" data-editable="impact-card3-label" contenteditable="false">See For Yourself</div>
-                    <h3 class="text-2xl font-bold mb-4 text-white editable" data-editable="impact-card3-title" contenteditable="false">Open The Product</h3>
-                    <p class="text-gray-300 leading-relaxed mb-6 editable" data-editable="impact-card3-desc" contenteditable="false">These links open working parts of Do Good Food Maps so people can test the real app.</p>
-                    <div class="space-y-3">
-                        <a href="index.html" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
-                            <span class="font-medium text-emerald-100">Main map and listings</span>
-                            <span class="text-emerald-300">Open</span>
-                        </a>
-                        <a href="index.html?tutorial=1" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
-                            <span class="font-medium text-emerald-100">How to use Do Good Food Maps</span>
-                            <span class="text-emerald-300">Open</span>
-                        </a>
-                        <a href="impactStory.html" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
-                            <span class="font-medium text-emerald-100">Program stories page</span>
-                            <span class="text-emerald-300">Open</span>
-                        </a>
-                        <a href="communities.html" class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 hover:bg-white/20 transition-colors">
-                            <span class="font-medium text-emerald-100">Active communities</span>
-                            <span class="text-emerald-300">Open</span>
-                        </a>
+
+                <div class="impact-stats">
+                    <div class="impact-card impact-stat impact-stat--families" data-impact-card="families">
+                        <div class="impact-label editable" data-editable="impact-families-label" contenteditable="false">Families</div>
+                        <div id="impact-families-value" class="impact-stat-value" data-no-edit="true">–</div>
+                        <div class="impact-stat-text editable" data-editable="impact-families-text" contenteditable="false">Families helped</div>
+                    </div>
+                    <div class="impact-card impact-stat impact-stat--schools" data-impact-card="schools">
+                        <div class="impact-label editable" data-editable="impact-schools-label" contenteditable="false">Schools</div>
+                        <div id="impact-schools-value" class="impact-stat-value" data-no-edit="true">–</div>
+                        <div class="impact-stat-text editable" data-editable="impact-schools-text" contenteditable="false">Schools supported</div>
+                    </div>
+                    <div class="impact-card impact-stat impact-stat--organizations" data-impact-card="organizations">
+                        <div class="impact-label editable" data-editable="impact-organizations-label" contenteditable="false">Organizations</div>
+                        <div id="impact-organizations-value" class="impact-stat-value" data-no-edit="true">–</div>
+                        <div class="impact-stat-text editable" data-editable="impact-organizations-text" contenteditable="false">Partner organizations supported</div>
                     </div>
                 </div>
             </div>
 
-            <div class="mt-16">
-                <div
-                    class="bg-green-800/40 rounded-3xl p-8 border border-emerald-400/30">
-                    <h3 class="text-2xl font-bold text-emerald-300 mb-4 editable" data-editable="impact-ripple-title" contenteditable="false">Every Action Creates Ripples</h3>
-                    <p class="text-gray-300 text-lg leading-relaxed max-w-3xl mx-auto editable" data-editable="impact-ripple-desc" contenteditable="false">
-                        Each food post helps someone nearby and keeps good food out of the trash.
-                    </p>
-                    <a href="communities.html" class="inline-flex items-center gap-2 mt-6 text-emerald-200 font-semibold hover:text-white transition-colors">
-                        Meet the active communities
-                        <span class="icon-arrow-right" aria-hidden="true"></span>
-                    </a>
-                </div>
-            </div>
+            <div id="impact-updated" class="impact-updated" data-no-edit="true" hidden></div>
         </div>
     </section>
 
@@ -850,72 +878,49 @@
     <script type="text/babel" src="js/landing-app.js?v=20260914-misconfig"></script>
     <script>
         (function loadImpactStats() {
-            const CACHE_KEY = 'landing_public_stats_v1';
-            const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-            const fallbackStats = {
-                pounds_donated_lbs: 85000,
-                families_helped: 2500,
-                updated_at: null,
-            };
+            const CACHE_KEY = 'landing_public_stats_v2';
+            const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+            const el = (id) => document.getElementById(id);
 
-            const poundsEl = document.getElementById('impact-pounds-value');
-            const familiesEl = document.getElementById('impact-families-value');
-            const poundsNoteEl = document.getElementById('impact-pounds-note');
-            const familiesNoteEl = document.getElementById('impact-families-note');
-
+            // Rounded down, so "27K+" is never more than the real total.
             function formatPounds(value) {
                 const n = Number(value) || 0;
-                if (n >= 1000) {
-                    return `${Math.round(n / 1000)}K+`;
-                }
-                return `${n.toLocaleString()}+`;
+                return n >= 1000 ? `${Math.floor(n / 1000)}K+` : n.toLocaleString();
             }
 
-            function formatFamilies(value) {
+            // Only real numbers are shown: a figure with nothing recorded yet is left out.
+            function applyCount(kind, value, suffix) {
                 const n = Number(value) || 0;
-                return `${n.toLocaleString()}+`;
+                document.querySelector(`[data-impact-card="${kind}"]`).hidden = n <= 0;
+                el(`impact-${kind}-value`).textContent = `${n.toLocaleString()}${suffix}`;
             }
 
             function applyStats(stats) {
-                if (poundsEl) {
-                    poundsEl.textContent = formatPounds(stats.pounds_donated_lbs);
-                }
-                if (familiesEl && Number.isFinite(Number(stats.families_helped)) && Number(stats.families_helped) > 0) {
-                    familiesEl.textContent = formatFamilies(stats.families_helped);
-                }
+                const claimed = Number(stats.pounds_donated_lbs) || 0;
+                const recovered = Number(stats.pounds_recovered_lbs) || 0;
+                el('impact-total-value').textContent = formatPounds(claimed + recovered);
+                el('impact-pounds-value').textContent = `${formatPounds(claimed)} lbs`;
+                applyCount('recovered', recovered, '');
+                el('impact-recovered-value').textContent = `${formatPounds(recovered)} lbs`;
+                el('impact-bar-claimed').style.flexGrow = claimed;
+                el('impact-bar-recovered').style.flexGrow = recovered;
 
-                if (stats.updated_at && poundsNoteEl) {
-                    const updated = new Date(stats.updated_at);
-                    if (!Number.isNaN(updated.getTime())) {
-                        poundsNoteEl.textContent = `Updated ${updated.toLocaleDateString()} from claimed and completed listings`;
-                    }
-                }
+                applyCount('families', stats.families_helped, stats.families_helped >= 10 ? '+' : '');
+                applyCount('schools', stats.schools_supported, '');
+                applyCount('organizations', stats.organizations_supported, '');
 
-                if (stats.updated_at && familiesNoteEl) {
-                    const updated = new Date(stats.updated_at);
-                    if (!Number.isNaN(updated.getTime())) {
-                        familiesNoteEl.textContent = `Updated ${updated.toLocaleDateString()} from recipient claim activity`;
-                    }
+                // updated_on is a calendar day, so format it without shifting zones.
+                const day = stats.updated_on ? new Date(`${stats.updated_on}T00:00:00Z`) : null;
+                if (day && !Number.isNaN(day.getTime())) {
+                    el('impact-updated').textContent = `Updated ${day.toLocaleDateString(undefined, { timeZone: 'UTC' })} from live Do Good Food Maps activity`;
+                    el('impact-updated').hidden = false;
                 }
             }
 
             function readCachedStats() {
                 try {
-                    const raw = localStorage.getItem(CACHE_KEY);
-                    if (!raw) {
-                        return null;
-                    }
-
-                    const parsed = JSON.parse(raw);
-                    if (!parsed || !parsed.cachedAt || !parsed.data) {
-                        return null;
-                    }
-
-                    if (Date.now() - parsed.cachedAt > CACHE_TTL_MS) {
-                        return null;
-                    }
-
-                    return parsed.data;
+                    const parsed = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+                    return parsed && parsed.cachedAt && parsed.data ? parsed : null;
                 } catch (err) {
                     return null;
                 }
@@ -923,21 +928,17 @@
 
             function writeCachedStats(data) {
                 try {
-                    localStorage.setItem(CACHE_KEY, JSON.stringify({
-                        cachedAt: Date.now(),
-                        data,
-                    }));
+                    localStorage.setItem(CACHE_KEY, JSON.stringify({ cachedAt: Date.now(), data }));
                 } catch (err) {
                     // Ignore storage errors on privacy-restricted browsers.
                 }
             }
 
-            applyStats(fallbackStats);
-
-            const cachedStats = readCachedStats();
-            if (cachedStats) {
-                applyStats(cachedStats);
-                return;
+            // Show the last real numbers straight away, then refresh if they're old.
+            const cached = readCachedStats();
+            if (cached) {
+                applyStats(cached.data);
+                if (Date.now() - cached.cachedAt < CACHE_TTL_MS) return;
             }
 
             fetch('/api/public/stats', { credentials: 'omit' })
@@ -952,7 +953,7 @@
                     writeCachedStats(stats);
                 })
                 .catch(() => {
-                    // Keep safe fallback values if the public stats endpoint is unavailable.
+                    // Keep the cached numbers, or the dashes, if stats are unavailable.
                 });
         })();
     </script>

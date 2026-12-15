@@ -14,6 +14,12 @@ CONFIRMED_STATUSES = ("claimed", "completed", "picked_up")
 CLAIM_STATUSES = ("pending_confirmation",) + CONFIRMED_STATUSES
 POUND_UNITS = {"lb", "lbs", "pound", "pounds"}
 MEALS_PER_POUND = 3.5
+# Claimed listings typed in while trying the site out, by exact lowercase title.
+# They stay in the database but are left out of the home page totals.
+TEST_LISTING_TITLES = (
+    "adsfasdf", "as", "asdf", "asdfasd", "asdfasdf", "asdfasdfjlsdfjasdl;kfj", "item1",
+    "teastasdf", "test", "test1212", "test2", "test234", "test636",
+)
 
 
 def status_of(item) -> str:

@@ -3673,14 +3673,12 @@ async def admin_set_require_listing_approval(
 @app.get("/api/public/stats")
 @app.get("/public/stats")
 async def get_public_stats(response: Response, db: Session = Depends(get_db)):
-    """Lightweight, cache-friendly impact totals for the public landing page."""
-    fallback = {
-        "pounds_donated_lbs": 85000,
-        "families_helped": 2500,
-        "claimed_listings": 0,
-        "updated_at": None,
-    }
+    """Lightweight, cache-friendly impact totals for the public landing page.
 
+    Claimed pounds and families come from listings, leaving out test ones;
+    recovered pounds and organizations from the admin Impact Data log; schools
+    are the public centers carrying the school partner badge.
+    """
     try:
         normalized_unit = func.lower(func.coalesce(FoodResource.unit, ""))
         pounds_expr = case(
@@ -3695,22 +3693,42 @@ async def get_public_stats(response: Response, db: Session = Depends(get_db)):
             func.count(func.distinct(FoodResource.recipient_id)).label("families_helped"),
             func.max(FoodResource.claimed_at).label("updated_at"),
         ).filter(
-            FoodResource.status == "claimed"
+            FoodResource.status.in_(account_stats.CONFIRMED_STATUSES),
+            func.lower(func.trim(func.coalesce(FoodResource.title, ""))).notin_(account_stats.TEST_LISTING_TITLES),
         ).first()
+        log = db.query(
+            func.coalesce(func.sum(ImpactEntry.food_saved_from_waste_lb), 0.0).label("recovered"),
+            func.count(func.distinct(func.lower(func.trim(ImpactEntry.organization)))).label("organizations"),
+            func.max(ImpactEntry.date).label("last_date"),
+        ).first()
+        schools = db.query(func.count(DistributionCenter.id)).filter(
+            DistributionCenter.is_active == True,  # noqa: E712
+            DistributionCenter.school_partner == True,  # noqa: E712
+            or_(DistributionCenter.hide_from_public == False, DistributionCenter.hide_from_public.is_(None)),  # noqa: E712
+        ).scalar()
 
-        pounds_donated = int(round(float(totals.pounds_donated_lbs or 0)))
-        families_helped = int(totals.families_helped or 0)
+        claimed_lbs = max(0, int(round(float(totals.pounds_donated_lbs or 0))))
+        recovered_lbs = max(0, int(round(float(log.recovered or 0))))
+        # The day of the latest activity, as a calendar date (no time zone to shift it).
+        days = [log.last_date.isoformat()] if log.last_date else []
+        if totals.updated_at:
+            days.append(local_display(totals.updated_at, zone(), "%Y-%m-%d"))
 
         response.headers["Cache-Control"] = "public, max-age=1800"
         return {
-            "pounds_donated_lbs": max(0, pounds_donated),
-            "families_helped": max(0, families_helped),
+            "pounds_donated_lbs": claimed_lbs,
+            "pounds_recovered_lbs": recovered_lbs,
+            "pounds_total_lbs": claimed_lbs + recovered_lbs,
+            "families_helped": int(totals.families_helped or 0),
+            "schools_supported": int(schools or 0),
+            "organizations_supported": int(log.organizations or 0),
             "claimed_listings": int(totals.claimed_listings or 0),
             "updated_at": totals.updated_at.isoformat() if totals.updated_at else None,
+            "updated_on": max(days) if days else None,
         }
-    except Exception:
-        response.headers["Cache-Control"] = "public, max-age=300"
-        return fallback
+    except Exception as e:
+        print(f"Public stats error: {e}")
+        raise HTTPException(status_code=503, detail="Stats are unavailable right now")
 
 # Store for pending confirmations.
 # auto_release_claim runs on a threading.Timer (separate OS thread) while
