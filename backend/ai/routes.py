@@ -1764,13 +1764,15 @@ async def ai_insights(
         else:
             role = "recipient"
 
+    # RoleInsightsPanel shows "message". It only appears on the dashboard, so
+    # an action pointing at /dashboard would do nothing when clicked.
     insights: list[dict] = []
     if gaps:
         insights.append({
             "title": "Complete your profile",
-            "body": f"Add your {', '.join(gaps[:3])} so Nouri can help you faster.",
+            "message": f"Add your {' and '.join(gaps[:3])} so Nouri can help you faster.",
             "priority": "medium",
-            "action": {"label": "Open profile", "href": "/dashboard"},
+            "action": {"label": "Open profile", "href": "/profile"},
         })
 
     if role == "recipient":
@@ -1779,29 +1781,28 @@ async def ai_insights(
         if count:
             insights.append({
                 "title": "Food available nearby",
-                "body": f"{count} listing(s) match your area right now.",
+                "message": f"{count} listing(s) match your area right now.",
                 "priority": "high",
                 "action": {"label": "Browse map", "href": "/map"},
             })
         if dashboard.get("active_claims"):
             insights.append({
                 "title": "Active pickups",
-                "body": f"You have {dashboard['active_claims']} active claim(s) to pick up.",
+                "message": f"You have {dashboard['active_claims']} active claim(s) to pick up.",
                 "priority": "high",
-                "action": {"label": "View dashboard", "href": "/dashboard"},
             })
     elif role == "donor":
         expiring = await _get_donor_expiring_listings(uid, hours_ahead=48)
         if expiring.get("count"):
+            soonest = [f"{i['title']} ({i['hours_until_deadline']}h left)" for i in expiring["items"][:3]]
             insights.append({
                 "title": "Listings expiring soon",
-                "body": expiring.get("summary", "Some of your listings need attention."),
+                "message": f"{expiring['count']} within 48 hours: {', '.join(soonest)}",
                 "priority": "high",
-                "action": {"label": "My listings", "href": "/dashboard"},
             })
         insights.append({
             "title": "Share more food",
-            "body": "Posting surplus food helps families nearby within minutes.",
+            "message": "Posting surplus food helps families nearby within minutes.",
             "priority": "low",
             "action": {"label": "Share food", "href": "/create"},
         })
@@ -1810,7 +1811,7 @@ async def ai_insights(
         if stats.get("summary"):
             insights.append({
                 "title": "Platform snapshot",
-                "body": stats["summary"],
+                "message": stats["summary"],
                 "priority": "medium",
                 "action": {"label": "Admin panel", "href": "/admin"},
             })

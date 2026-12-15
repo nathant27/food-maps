@@ -6,6 +6,14 @@ function Dashboard({ user, onViewChange }) {
     } else {
       mount();
     }
+    // Saving the profile fires this; start the panel again so its
+    // "Complete your profile" card matches what was just saved.
+    const reload = () => {
+      window.FoodMapsNouri?.unmountPanel?.('nouri-insights-root');
+      mount();
+    };
+    window.addEventListener('foodmaps:auth_changed', reload);
+    return () => window.removeEventListener('foodmaps:auth_changed', reload);
   }, [user?.id]);
   // Real counts from /api/user/dashboard; null until they load.
   const [dashboardData, setDashboardData] = React.useState(null);

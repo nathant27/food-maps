@@ -2850,7 +2850,11 @@ async def _get_platform_stats(user_id: str) -> dict:
 
 
 async def _get_profile_gaps(user_id: str) -> dict:
-    """Return profile fields the user has not filled."""
+    """Return profile fields the user has not filled.
+
+    Only fields people can fill in themselves: nothing in the app saves a
+    user's coordinates, so asking for them kept every profile incomplete.
+    """
     from backend.app import SessionLocal
     from backend.models import User
 
@@ -2869,7 +2873,6 @@ async def _get_profile_gaps(user_id: str) -> dict:
                 "email": bool((user.email or "").strip()),
                 "address": bool((user.address or "").strip()),
                 "phone": bool((getattr(user, "phone", None) or "").strip()),
-                "location": user.coords_lat is not None and user.coords_lng is not None,
             }
             gaps = [k for k, ok in checks.items() if not ok]
             filled = sum(1 for ok in checks.values() if ok)
