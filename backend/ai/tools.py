@@ -2352,6 +2352,7 @@ async def _query_distribution_centers(
 
 async def _get_user_dashboard(user_id: str) -> dict:
     """Rich dashboard summary for the user."""
+    from backend import account_stats
     from backend.app import SessionLocal
     from backend.models import User, FoodResource
 
@@ -2365,20 +2366,13 @@ async def _get_user_dashboard(user_id: str) -> dict:
             user = db.query(User).filter(User.id == uid).first()
             if not user:
                 return {"error": "User not found"}
-            donated = db.query(FoodResource).filter(FoodResource.donor_id == uid).count()
-            claimed = db.query(FoodResource).filter(FoodResource.recipient_id == uid).count()
-            active_claims = (
-                db.query(FoodResource)
-                .filter(FoodResource.recipient_id == uid)
-                .filter(FoodResource.status.in_(["claimed", "pending", "approved"]))
-                .count()
-            )
-            my_listings = (
-                db.query(FoodResource)
-                .filter(FoodResource.donor_id == uid)
-                .filter(FoodResource.status == "available")
-                .count()
-            )
+            # Same counts as the dashboard page: past pickups aren't active.
+            listings = db.query(FoodResource).filter(FoodResource.donor_id == uid).all()
+            claims = db.query(FoodResource).filter(FoodResource.recipient_id == uid).all()
+            donated = len(listings)
+            claimed = len(claims)
+            active_claims = account_stats.recipient_summary(claims)["active_claims"]
+            my_listings = account_stats.donor_summary(listings)["active_listings"]
             return {
                 "user_id": uid,
                 "name": user.name,

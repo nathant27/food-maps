@@ -3,6 +3,8 @@ function DonorImpactDashboard({ user, onClose }) {
   const [loading, setLoading] = React.useState(true);
   const [timeframe, setTimeframe] = React.useState('all'); // 'week', 'month', 'year', 'all'
   const [recentDonations, setRecentDonations] = React.useState([]);
+  const [earnedBadges, setEarnedBadges] = React.useState([]);
+  const [loadError, setLoadError] = React.useState(false);
 
   React.useEffect(() => {
     loadImpactData();
@@ -10,6 +12,7 @@ function DonorImpactDashboard({ user, onClose }) {
 
   const loadImpactData = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const token = localStorage.getItem('auth_token');
 
@@ -20,68 +23,17 @@ function DonorImpactDashboard({ user, onClose }) {
         }
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        setImpactStats(data.stats || {});
-        setRecentDonations(data.recent_donations || []);
-      } else {
-        // Fallback to mock data if endpoint doesn't exist
-        loadMockData();
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      setImpactStats(data.stats || {});
+      setRecentDonations(data.recent_donations || []);
+      setEarnedBadges(data.badges || []);
     } catch (error) {
       console.error('Error loading impact data:', error);
-      loadMockData();
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  };
-
-  const loadMockData = () => {
-    // Mock data for demonstration
-    setImpactStats({
-      total_donations: 47,
-      total_pounds: 523,
-      meals_provided: 1847,
-      people_helped: 142,
-      co2_saved: 892, // pounds of CO2
-      water_saved: 12450, // gallons
-      money_saved_recipients: 4235, // dollars
-      active_listings: 3,
-      claimed_listings: 44,
-      impact_score: 94,
-      streak_days: 12,
-      badges_earned: 5
-    });
-
-    setRecentDonations([
-      {
-        id: 1,
-        title: 'Fresh Vegetables',
-        qty: 15,
-        unit: 'lbs',
-        claimed_by: 'Maria G.',
-        claimed_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-        meals_provided: 45
-      },
-      {
-        id: 2,
-        title: 'Prepared Meals',
-        qty: 20,
-        unit: 'servings',
-        claimed_by: 'James K.',
-        claimed_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-        meals_provided: 20
-      },
-      {
-        id: 3,
-        title: 'Bakery Items',
-        qty: 30,
-        unit: 'items',
-        claimed_by: 'Sarah L.',
-        claimed_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-        meals_provided: 30
-      }
-    ]);
   };
 
   const timeframeOptions = [
@@ -92,15 +44,14 @@ function DonorImpactDashboard({ user, onClose }) {
   ];
 
   const badges = [
-    { id: 'first_donation', name: 'First Share', icon: '', earned: true },
-    { id: 'ten_donations', name: '10 Donations', icon: '⭐', earned: true },
-    { id: 'hundred_meals', name: '100 Meals', icon: '', earned: true },
-    { id: 'streak_7', name: '7 Day Streak', icon: '', earned: true },
-    { id: 'eco_warrior', name: 'Eco Warrior', icon: '', earned: true },
-    { id: 'fifty_donations', name: '50 Donations', icon: '', earned: false },
-    { id: 'hundred_donations', name: '100 Donations', icon: '', earned: false },
-    { id: 'community_hero', name: 'Community Hero', icon: '', earned: false }
-  ];
+    { id: 'first_donation', name: 'First Share', icon: '' },
+    { id: 'ten_donations', name: '10 Donations', icon: '⭐' },
+    { id: 'hundred_meals', name: '100 Meals', icon: '' },
+    { id: 'streak_7', name: '7 Day Streak', icon: '' },
+    { id: 'fifty_donations', name: '50 Donations', icon: '' },
+    { id: 'hundred_donations', name: '100 Donations', icon: '' },
+    { id: 'community_hero', name: 'Community Hero', icon: '' }
+  ].map(badge => ({ ...badge, earned: earnedBadges.includes(badge.id) }));
 
   if (loading) {
     return (
@@ -147,6 +98,12 @@ function DonorImpactDashboard({ user, onClose }) {
           </div>
         </div>
 
+        {loadError ? (
+          <div className="p-6 text-center text-gray-600" role="alert">
+            <div className="mb-3">We couldn't load your impact numbers.</div>
+            <button type="button" onClick={loadImpactData} className="btn-secondary">Try again</button>
+          </div>
+        ) : (
         <div className="p-6 max-h-[calc(100vh-200px)] overflow-y-auto">
           {/* Impact Score */}
           <div className="mb-6 bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-purple-200 rounded-lg p-6">
@@ -160,7 +117,7 @@ function DonorImpactDashboard({ user, onClose }) {
                 <div className="text-sm text-purple-500 mt-1">out of 100</div>
               </div>
             </div>
-            {impactStats.streak_days > 0 && (
+            {impactStats.streak_days > 1 && (
               <div className="mt-4 flex items-center space-x-2 text-orange-600">
                 <span className="text-2xl"></span>
                 <span className="font-semibold">{impactStats.streak_days} Day Streak!</span>
@@ -215,31 +172,6 @@ function DonorImpactDashboard({ user, onClose }) {
                   <div className="text-3xl font-bold text-purple-600">{impactStats.people_helped}</div>
                   <div className="text-xs text-gray-500">People Helped</div>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Environmental Impact */}
-          <div className="mb-6 bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-200 rounded-lg p-6">
-            <h3 className="text-xl font-bold text-green-800 mb-4 flex items-center">
-              <span className="text-2xl mr-2"></span>
-              Environmental Impact
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-green-600">{impactStats.co2_saved}</div>
-                <div className="text-sm text-green-700 mt-1">lbs CO₂ Prevented</div>
-                <div className="text-xs text-gray-500 mt-1">Equal to {Math.round(impactStats.co2_saved / 22)} miles driven</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl font-bold text-blue-600">{impactStats.water_saved?.toLocaleString()}</div>
-                <div className="text-sm text-blue-700 mt-1">Gallons Water Saved</div>
-                <div className="text-xs text-gray-500 mt-1">Equal to {Math.round(impactStats.water_saved / 50)} showers</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl font-bold text-purple-600">${impactStats.money_saved_recipients?.toLocaleString()}</div>
-                <div className="text-sm text-purple-700 mt-1">Value to Recipients</div>
-                <div className="text-xs text-gray-500 mt-1">Approximate grocery value</div>
               </div>
             </div>
           </div>
@@ -318,6 +250,7 @@ function DonorImpactDashboard({ user, onClose }) {
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

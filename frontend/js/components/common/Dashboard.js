@@ -7,10 +7,9 @@ function Dashboard({ user, onViewChange }) {
       mount();
     }
   }, [user?.id]);
-  const [activeTab, setActiveTab] = React.useState('overview');
-  const [userListings, setUserListings] = React.useState([]);
-  const [userTransactions, setUserTransactions] = React.useState([]);
-  const [volunteerTasks, setVolunteerTasks] = React.useState([]);
+  // Real counts from /api/user/dashboard; null until they load.
+  const [dashboardData, setDashboardData] = React.useState(null);
+  const [dashboardError, setDashboardError] = React.useState(false);
   const [recommendedListings, setRecommendedListings] = React.useState([]);
   const [loadingRecommended, setLoadingRecommended] = React.useState(false);
 
@@ -35,7 +34,7 @@ function Dashboard({ user, onViewChange }) {
 
       if (response.ok) {
         const data = await response.json();
-        setRecommendedListings(data.slice(0, 5)); // Show top 5
+        setRecommendedListings((data.listings || []).slice(0, 5)); // Show top 5
       }
     } catch (error) {
       console.error('Failed to load recommended listings:', error);
@@ -44,49 +43,69 @@ function Dashboard({ user, onViewChange }) {
     }
   };
 
+  const loadDashboardData = React.useCallback(async () => {
+    try {
+      const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
+      const response = await fetch('/api/user/dashboard', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setDashboardData(await response.json());
+      setDashboardError(false);
+    } catch (error) {
+      console.error('Failed to load dashboard:', error);
+      setDashboardError(true);
+    }
+  }, []);
+
   React.useEffect(() => {
-    if (user) {
-      loadUserData();
-    }
-  }, [user]);
+    if (!user?.id) return undefined;
+    setDashboardData(null);
+    loadDashboardData();
+    const events = ['listingDeleted', 'listingUpdated', 'listingsChanged', 'foodmaps:listings_changed'];
+    events.forEach((name) => window.addEventListener(name, loadDashboardData));
+    return () => events.forEach((name) => window.removeEventListener(name, loadDashboardData));
+  }, [user?.id, user?.role, loadDashboardData]);
 
-  const loadUserData = () => {
-    // Mock data - in production would fetch from API
-    if (user.role === 'donor') {
-      setUserListings([
-        {
-          id: '1',
-          title: 'Fresh Vegetables',
-          status: 'available',
-          created_at: '2025-01-07T10:00:00Z',
-          claims: 0
-        }
-      ]);
-    }
+  const donorData = dashboardData?.donor;
+  const recipientData = dashboardData?.recipient;
+  const userListings = donorData?.listings || [];
+  const userClaims = recipientData?.claims || [];
+  const stat = (value) => (value == null ? '–' : Number(value).toLocaleString());
 
-    if (user.role === 'recipient') {
-      setUserTransactions([
-        {
-          id: 'txn1',
-          listing_title: 'Fresh Bread',
-          status: 'claimed',
-          created_at: '2025-01-08T17:00:00Z'
-        }
-      ]);
-    }
-
-    if (user.role === 'volunteer') {
-      setVolunteerTasks([
-        {
-          id: 'task1',
-          from: '123 Main St',
-          to: '456 Oak Ave',
-          distance: '1.6 mi',
-          status: 'available'
-        }
-      ]);
-    }
+  const listingStatusLabels = {
+    available: 'available',
+    pending: 'awaiting approval',
+    pending_confirmation: 'being claimed',
+    claimed: 'claimed',
+    completed: 'completed',
+    expired: 'expired',
+    declined: 'declined'
   };
+  const claimStatusLabels = {
+    pending_confirmation: 'awaiting confirmation',
+    active: 'active',
+    completed: 'completed'
+  };
+  const statusClass = (status) => (
+    status === 'available' || status === 'active' ? 'status-available'
+      : ['claimed', 'completed', 'expired'].includes(status) ? `status-${status}`
+        : 'status-pending_confirmation'
+  );
+
+  const renderLoadState = () => (
+    dashboardError ? (
+      <div className="text-center py-8 text-[var(--text-secondary)]" role="alert">
+        <p>We couldn't load your dashboard.</p>
+        <button type="button" onClick={loadDashboardData} className="btn-secondary mt-2">Try again</button>
+      </div>
+    ) : (
+      <div className="text-center py-8 text-[var(--text-secondary)]">
+        <div className="animate-spin h-8 w-8 border-4 border-[var(--primary-color)] border-t-transparent rounded-full mx-auto mb-2"></div>
+        <p>Loading...</p>
+      </div>
+    )
+  );
 
   const renderDonorDashboard = () => (
     <div className="space-y-6">
@@ -98,7 +117,7 @@ function Dashboard({ user, onViewChange }) {
             </div>
             <div>
               <p className="text-sm text-[var(--text-secondary)]">Active Listings</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">{userListings.length}</p>
+              <p className="text-2xl font-bold text-[var(--text-primary)]">{stat(donorData?.active_listings)}</p>
             </div>
           </div>
         </div>
@@ -110,7 +129,7 @@ function Dashboard({ user, onViewChange }) {
             </div>
             <div>
               <p className="text-sm text-[var(--text-secondary)]">Total Claims</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">0</p>
+              <p className="text-2xl font-bold text-[var(--text-primary)]">{stat(donorData?.total_claims)}</p>
             </div>
           </div>
         </div>
@@ -121,8 +140,8 @@ function Dashboard({ user, onViewChange }) {
               <div className="icon-heart text-xl text-purple-600"></div>
             </div>
             <div>
-              <p className="text-sm text-[var(--text-secondary)]">Meals Shared</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">12</p>
+              <p className="text-sm text-[var(--text-secondary)]">Meals Shared (estimate)</p>
+              <p className="text-2xl font-bold text-[var(--text-primary)]">{stat(donorData?.meals_shared)}</p>
             </div>
           </div>
         </div>
@@ -147,13 +166,27 @@ function Dashboard({ user, onViewChange }) {
                 </p>
               </div>
               <div className="flex items-center space-x-2">
-                <span className="status-available">{listing.status}</span>
-                <button className="text-[var(--primary-color)] text-sm hover:underline">Edit</button>
+                <span className={statusClass(listing.status)}>{listingStatusLabels[listing.status] || listing.status}</span>
+                <button
+                  type="button"
+                  onClick={() => window.triggerListingDetailModal?.(listing)}
+                  className="text-[var(--primary-color)] text-sm hover:underline"
+                >
+                  View
+                </button>
               </div>
             </div>
           ))}
 
-          {userListings.length === 0 && (
+          {donorData && donorData.total_listings > userListings.length && (
+            <div className="text-sm text-[var(--text-secondary)]">
+              Showing your latest {userListings.length} of {donorData.total_listings} listings
+            </div>
+          )}
+
+          {!donorData && renderLoadState()}
+
+          {donorData && userListings.length === 0 && (
             <div className="text-center py-8 text-[var(--text-secondary)]">
               <div className="icon-package text-3xl mb-2"></div>
               <p>No listings yet</p>
@@ -256,7 +289,7 @@ function Dashboard({ user, onViewChange }) {
             </div>
             <div>
               <p className="text-sm text-[var(--text-secondary)]">Active Claims</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">{userTransactions.length}</p>
+              <p className="text-2xl font-bold text-[var(--text-primary)]">{stat(recipientData?.active_claims)}</p>
             </div>
           </div>
         </div>
@@ -268,7 +301,7 @@ function Dashboard({ user, onViewChange }) {
             </div>
             <div>
               <p className="text-sm text-[var(--text-secondary)]">Completed</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">8</p>
+              <p className="text-2xl font-bold text-[var(--text-primary)]">{stat(recipientData?.completed_claims)}</p>
             </div>
           </div>
         </div>
@@ -279,8 +312,8 @@ function Dashboard({ user, onViewChange }) {
               <div className="icon-utensils text-xl text-purple-600"></div>
             </div>
             <div>
-              <p className="text-sm text-[var(--text-secondary)]">Meals Received</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">24</p>
+              <p className="text-sm text-[var(--text-secondary)]">Meals Received (estimate)</p>
+              <p className="text-2xl font-bold text-[var(--text-primary)]">{stat(recipientData?.meals_received)}</p>
             </div>
           </div>
         </div>
@@ -356,19 +389,29 @@ function Dashboard({ user, onViewChange }) {
         <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">My Claims</h3>
 
         <div className="space-y-3">
-          {userTransactions.map(transaction => (
-            <div key={transaction.id} className="flex items-center justify-between p-3 border border-[var(--border-color)] rounded-lg">
+          {userClaims.map(claim => (
+            <div key={claim.id} className="flex items-center justify-between p-3 border border-[var(--border-color)] rounded-lg">
               <div>
-                <h4 className="font-medium text-[var(--text-primary)]">{transaction.listing_title}</h4>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  Claimed {new Date(transaction.created_at).toLocaleDateString()}
-                </p>
+                <h4 className="font-medium text-[var(--text-primary)]">{claim.title}</h4>
+                {claim.claimed_at && (
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Claimed {new Date(claim.claimed_at).toLocaleDateString()}
+                  </p>
+                )}
               </div>
-              <span className="status-claimed">{transaction.status}</span>
+              <span className={statusClass(claim.claim_status)}>{claimStatusLabels[claim.claim_status] || claim.claim_status}</span>
             </div>
           ))}
 
-          {userTransactions.length === 0 && (
+          {recipientData && recipientData.total_claims > userClaims.length && (
+            <div className="text-sm text-[var(--text-secondary)]">
+              Showing your latest {userClaims.length} of {recipientData.total_claims} claims
+            </div>
+          )}
+
+          {!recipientData && renderLoadState()}
+
+          {recipientData && userClaims.length === 0 && (
             <div className="text-center py-8 text-[var(--text-secondary)]">
               <div className="icon-shopping-bag text-3xl mb-2"></div>
               <p>No claims yet</p>
@@ -387,69 +430,13 @@ function Dashboard({ user, onViewChange }) {
     </div>
   );
 
+  // Deliveries and hours aren't recorded anywhere yet, so there is nothing to count.
   const renderVolunteerDashboard = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-              <div className="icon-truck text-xl text-[var(--primary-color)]"></div>
-            </div>
-            <div>
-              <p className="text-sm text-[var(--text-secondary)]">Available Tasks</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">{volunteerTasks.length}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-              <div className="icon-clock text-xl text-blue-600"></div>
-            </div>
-            <div>
-              <p className="text-sm text-[var(--text-secondary)]">Hours This Month</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">15</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-              <div className="icon-route text-xl text-purple-600"></div>
-            </div>
-            <div>
-              <p className="text-sm text-[var(--text-secondary)]">Deliveries</p>
-              <p className="text-2xl font-bold text-[var(--text-primary)]">32</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="card">
-        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Available Tasks</h3>
-
-        <div className="space-y-3">
-          {volunteerTasks.map(task => (
-            <div key={task.id} className="flex items-center justify-between p-3 border border-[var(--border-color)] rounded-lg">
-              <div>
-                <h4 className="font-medium text-[var(--text-primary)]">Pickup & Delivery</h4>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  From {task.from} to {task.to} • {task.distance}
-                </p>
-              </div>
-              <button className="btn-primary text-sm">Accept Task</button>
-            </div>
-          ))}
-
-          {volunteerTasks.length === 0 && (
-            <div className="text-center py-8 text-[var(--text-secondary)]">
-              <div className="icon-truck text-3xl mb-2"></div>
-              <p>No tasks available</p>
-            </div>
-          )}
-        </div>
+    <div className="card">
+      <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Available Tasks</h3>
+      <div className="text-center py-8 text-[var(--text-secondary)]">
+        <div className="icon-truck text-3xl mb-2"></div>
+        <p>No tasks available</p>
       </div>
     </div>
   );

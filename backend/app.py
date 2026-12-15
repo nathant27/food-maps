@@ -26,7 +26,8 @@ from backend.email_service import (
     send_volunteer_signup_email,
     send_contact_message_email,
 )
-from backend.timefmt import best_by_iso, utc_iso
+from backend.timefmt import best_by_iso, local_display, utc_iso, zone
+from backend import account_stats
 from backend.schemas import (
     DistributionCenterResponse,
     DistributionCenterWithInventory,
@@ -1049,19 +1050,7 @@ def serialize_listing(item: FoodResource, include_donor: bool = True, include_do
     }
 
 
-def _listing_deadline_passed(item: FoodResource) -> bool:
-    now_ts = datetime.now(timezone.utc).timestamp()
-    for value in (getattr(item, "pickup_window_end", None), getattr(item, "expiration_date", None)):
-        if not value:
-            continue
-        try:
-            raw = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-            ts = raw.replace(tzinfo=timezone.utc).timestamp() if raw.tzinfo is None else raw.timestamp()
-            if ts <= now_ts:
-                return True
-        except Exception:
-            continue
-    return False
+_listing_deadline_passed = account_stats.listing_deadline_passed
 
 
 def listing_as_center_inventory_item(item: FoodResource, center_id: int) -> dict:
@@ -2372,10 +2361,13 @@ async def get_recommended_listings(
             pass
         
         # Get all available listings
-        listings = db.query(FoodResource).filter(
-            FoodResource.status == "available",
-            public_listing_clause(),
-        ).all()
+        listings = [
+            row for row in db.query(FoodResource).filter(
+                FoodResource.status == "available",
+                public_listing_clause(),
+            ).all()
+            if not _listing_deadline_passed(row)
+        ]
         
         # Score each listing based on dietary compatibility
         scored_listings = []
@@ -2493,12 +2485,10 @@ async def get_recommended_listings(
         # Return top recommendations
         top_listings = [item['listing'] for item in scored_listings[:20]]
         
-        # Ensure donor relationship is loaded
-        for listing in top_listings:
-            _ = listing.donor
-        
+        # Never return the rows themselves: the donor relationship would carry
+        # the donor's whole account (email, phone, password hash) with it.
         return {
-            'listings': top_listings,
+            'listings': [serialize_listing(listing) for listing in top_listings],
             'user_preferences': {
                 'dietary_restrictions': dietary_restrictions,
                 'allergies': allergies,
@@ -6870,6 +6860,60 @@ async def update_feedback_status(
 # Donor Impact Statistics
 # -----------------------------
 
+DASHBOARD_LIST_LIMIT = 10
+
+
+def _dashboard_user(credentials: HTTPAuthorizationCredentials, db: Session) -> User:
+    try:
+        return _require_user_from_credentials(credentials, db)
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+@app.get("/api/user/dashboard")
+def get_user_dashboard(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    """The signed-in user's own listings and claims, with their counts."""
+    user = _dashboard_user(credentials, db)
+    listings = (
+        db.query(FoodResource)
+        .filter(FoodResource.donor_id == user.id)
+        .order_by(FoodResource.created_at.desc(), FoodResource.id.desc())
+        .all()
+    )
+    claims = (
+        db.query(FoodResource)
+        .filter(
+            FoodResource.recipient_id == user.id,
+            FoodResource.status.in_(account_stats.CLAIM_STATUSES),
+        )
+        .order_by(FoodResource.claimed_at.desc(), FoodResource.id.desc())
+        .all()
+    )
+    return {
+        "donor": {
+            **account_stats.donor_summary(listings),
+            "total_listings": len(listings),
+            "listings": [
+                {**serialize_listing(item), "status": account_stats.listing_status(item)}
+                for item in listings[:DASHBOARD_LIST_LIMIT]
+            ],
+        },
+        "recipient": {
+            **account_stats.recipient_summary(claims),
+            "total_claims": len(claims),
+            "claims": [
+                {**serialize_listing(item), "claim_status": account_stats.claim_status(item)}
+                for item in claims[:DASHBOARD_LIST_LIMIT]
+            ],
+        },
+    }
+
+
 @app.get("/api/donor/impact")
 async def get_donor_impact(
     timeframe: str = "all",
@@ -6877,57 +6921,30 @@ async def get_donor_impact(
     db: Session = Depends(get_db)
 ):
     """Get donor's personal impact statistics"""
+    user = _dashboard_user(credentials, db)
     try:
-        token = credentials.credentials
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        user_id = payload.get("sub")
-        
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-        
-        # Calculate date range based on timeframe
-        from datetime import datetime, timedelta
         now = datetime.utcnow()
-        start_date = None
-        
-        if timeframe == "week":
-            start_date = now - timedelta(days=7)
-        elif timeframe == "month":
-            start_date = now - timedelta(days=30)
-        elif timeframe == "year":
-            start_date = now - timedelta(days=365)
-        # else: all time (no filter)
-        
-        # Query donations
-        query = db.query(FoodResource).filter(FoodResource.donor_id == user_id)
-        if start_date:
-            query = query.filter(FoodResource.created_at >= start_date)
-        
-        all_donations = query.all()
-        claimed_donations = query.filter(FoodResource.status == "claimed").all()
-        active_donations = query.filter(FoodResource.status == "available").all()
-        
-        # Calculate statistics
-        total_donations = len(all_donations)
-        claimed_count = len(claimed_donations)
-        active_count = len(active_donations)
-        
-        # Calculate total pounds
-        total_pounds = sum([d.qty if d.unit == 'lbs' else d.est_weight_kg * 2.20462 if d.est_weight_kg else d.qty * 0.5 
-                           for d in claimed_donations])
-        
-        # Estimate meals (assuming 1 lb = 3.5 meals on average)
-        meals_provided = int(total_pounds * 3.5)
-        
+        days = {"week": 7, "month": 30, "year": 365}.get(timeframe)
+        start_date = now - timedelta(days=days) if days else None
+
+        every_donation = db.query(FoodResource).filter(FoodResource.donor_id == user.id).all()
+        donations = [
+            d for d in every_donation
+            if start_date is None or (d.created_at and d.created_at >= start_date)
+        ]
+        claimed_donations = [
+            d for d in donations
+            if account_stats.status_of(d) in account_stats.CONFIRMED_STATUSES
+        ]
+        summary = account_stats.donor_summary(donations)
+
+        total_donations = len(donations)
+        total_pounds = sum(account_stats.listing_pounds(d) for d in claimed_donations)
+        meals_provided = summary["meals_shared"]
+
         # Estimate people helped (assuming 1 person = 13 meals on average)
         people_helped = max(1, int(meals_provided / 13)) if meals_provided > 0 else 0
-        
-        # Environmental impact calculations
-        co2_saved = int(total_pounds * 1.7)  # ~1.7 lbs CO2 per lb of food saved
-        water_saved = int(total_pounds * 23.8)  # ~23.8 gallons per lb of food
-        money_saved = int(total_pounds * 8.10)  # ~$8.10 per lb retail value
-        
+
         # Calculate impact score (0-100)
         impact_score = min(100, int((
             total_donations * 2 +
@@ -6935,28 +6952,17 @@ async def get_donor_impact(
             people_helped * 0.5 +
             (100 if total_donations >= 50 else 0)
         ) * 0.8))
-        
-        # Calculate streak (simplified - would need actual tracking)
-        streak_days = 0
-        if total_donations > 0:
-            recent_donations = db.query(FoodResource).filter(
-                FoodResource.donor_id == user_id,
-                FoodResource.created_at >= now - timedelta(days=30)
-            ).order_by(FoodResource.created_at.desc()).all()
-            
-            if recent_donations:
-                # Simple streak calculation
-                last_donation_date = recent_donations[0].created_at
-                days_since_last = (now - last_donation_date).days
-                if days_since_last <= 7:
-                    streak_days = min(30, len([d for d in recent_donations if (now - d.created_at).days <= 30]))
-        
-        # Get recent donations for display
-        recent_donations = db.query(FoodResource).filter(
-            FoodResource.donor_id == user_id,
-            FoodResource.status == "claimed"
-        ).order_by(FoodResource.claimed_at.desc()).limit(5).all()
-        
+
+        # Streak and badges are all-time, whatever timeframe is selected.
+        streak_days, longest_streak = account_stats.donation_streaks(
+            (d.created_at for d in every_donation), zone()
+        )
+
+        recent_donations = sorted(
+            claimed_donations,
+            key=lambda d: d.claimed_at or d.created_at or datetime.min,
+            reverse=True,
+        )[:5]
         recent_donations_list = []
         for donation in recent_donations:
             recipient = db.query(User).filter(User.id == donation.recipient_id).first() if donation.recipient_id else None
@@ -6966,10 +6972,10 @@ async def get_donor_impact(
                 "qty": donation.qty,
                 "unit": donation.unit,
                 "claimed_by": recipient.name if recipient else "Anonymous",
-                "claimed_at": donation.claimed_at.isoformat() if donation.claimed_at else donation.created_at.isoformat(),
-                "meals_provided": int((donation.qty if donation.unit == 'lbs' else donation.qty * 0.5) * 3.5)
+                "claimed_at": utc_iso(donation.claimed_at or donation.created_at),
+                "meals_provided": account_stats.estimated_meals([donation]),
             })
-        
+
         return {
             "success": True,
             "stats": {
@@ -6977,25 +6983,18 @@ async def get_donor_impact(
                 "total_pounds": int(total_pounds),
                 "meals_provided": meals_provided,
                 "people_helped": people_helped,
-                "co2_saved": co2_saved,
-                "water_saved": water_saved,
-                "money_saved_recipients": money_saved,
-                "active_listings": active_count,
-                "claimed_listings": claimed_count,
+                "active_listings": summary["active_listings"],
+                "claimed_listings": len(claimed_donations),
                 "impact_score": impact_score,
                 "streak_days": streak_days,
-                "badges_earned": min(5, total_donations // 10)
             },
+            "badges": account_stats.earned_badges(every_donation, longest_streak),
             "recent_donations": recent_donations_list
         }
-        
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+
     except Exception as e:
         print(f"Error fetching donor impact: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to load donor impact")
 
 
 # =====================================================
