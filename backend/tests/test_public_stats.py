@@ -60,7 +60,7 @@ def _claim(db, status, qty, recipient_id, claimed_at, title="Apples"):
 def test_empty_database_reports_zeros(client):
     body = client.get("/api/public/stats").json()
     assert body["pounds_total_lbs"] == 0 and body["updated_on"] is None
-    assert [body[k] for k in ("families_helped", "schools_supported", "organizations_supported")] == [0, 0, 0]
+    assert (body["families_helped"], body["schools_supported"]) == (0, 0)
 
 
 def test_totals_combine_listings_impact_log_and_school_partners(client, db):
@@ -82,7 +82,7 @@ def test_totals_combine_listings_impact_log_and_school_partners(client, db):
 
     body = client.get("/api/public/stats").json()
     assert (body["pounds_donated_lbs"], body["pounds_recovered_lbs"], body["pounds_total_lbs"]) == (150, 50, 200)
-    assert (body["families_helped"], body["schools_supported"], body["organizations_supported"]) == (2, 1, 2)
+    assert (body["families_helped"], body["schools_supported"]) == (2, 1)
     assert body["updated_on"] == "2025-10-29"
 
     db.add(ImpactEntry(date=date(2026, 7, 2), organization="Food shift", food_saved_from_waste_lb=1))

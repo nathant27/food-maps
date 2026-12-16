@@ -3676,8 +3676,8 @@ async def get_public_stats(response: Response, db: Session = Depends(get_db)):
     """Lightweight, cache-friendly impact totals for the public landing page.
 
     Claimed pounds and families come from listings, leaving out test ones;
-    recovered pounds and organizations from the admin Impact Data log; schools
-    are the public centers carrying the school partner badge.
+    recovered pounds from the admin Impact Data log; schools are the public
+    centers carrying the school partner badge.
     """
     try:
         normalized_unit = func.lower(func.coalesce(FoodResource.unit, ""))
@@ -3698,7 +3698,6 @@ async def get_public_stats(response: Response, db: Session = Depends(get_db)):
         ).first()
         log = db.query(
             func.coalesce(func.sum(ImpactEntry.food_saved_from_waste_lb), 0.0).label("recovered"),
-            func.count(func.distinct(func.lower(func.trim(ImpactEntry.organization)))).label("organizations"),
             func.max(ImpactEntry.date).label("last_date"),
         ).first()
         schools = db.query(func.count(DistributionCenter.id)).filter(
@@ -3721,7 +3720,6 @@ async def get_public_stats(response: Response, db: Session = Depends(get_db)):
             "pounds_total_lbs": claimed_lbs + recovered_lbs,
             "families_helped": int(totals.families_helped or 0),
             "schools_supported": int(schools or 0),
-            "organizations_supported": int(log.organizations or 0),
             "claimed_listings": int(totals.claimed_listings or 0),
             "updated_at": totals.updated_at.isoformat() if totals.updated_at else None,
             "updated_on": max(days) if days else None,

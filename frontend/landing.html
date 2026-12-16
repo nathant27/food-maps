@@ -674,7 +674,7 @@
         </div>
     </section>
 
-    <!-- Impact Section: numbers come from /api/public/stats (see loadImpactStats) -->
+    <!-- Impact Section: numbers come from /api/public/stats and js/lib/partners.js (see loadImpactStats) -->
     <section id="impact" class="impact-section">
         <div class="impact-inner">
             <div class="impact-header">
@@ -876,6 +876,7 @@
     <script type="text/babel" src="js/components/auth/AuthModal.js?v=20261215-signup-fit"></script>
     <script type="text/babel" src="js/components/ai/LandingAISearch.js"></script>
     <script type="text/babel" src="js/landing-app.js?v=20260914-misconfig"></script>
+    <script src="js/lib/partners.js?v=20261216-org-count"></script>
     <script>
         (function loadImpactStats() {
             const CACHE_KEY = 'landing_public_stats_v2';
@@ -907,7 +908,6 @@
 
                 applyCount('families', stats.families_helped, stats.families_helped >= 10 ? '+' : '');
                 applyCount('schools', stats.schools_supported, '');
-                applyCount('organizations', stats.organizations_supported, '');
 
                 // updated_on is a calendar day, so format it without shifting zones.
                 const day = stats.updated_on ? new Date(`${stats.updated_on}T00:00:00Z`) : null;
@@ -916,6 +916,9 @@
                     el('impact-updated').hidden = false;
                 }
             }
+
+            // Same list as the Partners page, so it doesn't wait for the stats.
+            applyCount('organizations', (window.FOODMAPS_PARTNERS || []).length, '');
 
             function readCachedStats() {
                 try {
